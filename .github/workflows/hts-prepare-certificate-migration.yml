@@ -1,0 +1,38 @@
+name: HTS preparar migración de certificados
+on:
+  push:
+    branches: [hts-pruebas-certificados]
+    paths:
+      - '.github/workflows/hts-prepare-certificate-migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Generate migration with the Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration new --help
+          supabase migration new hts_certificate_permissions
+          migration=$(find supabase/migrations -maxdepth 1 -name '*_hts_certificate_permissions.sql' -print)
+          test -n "$migration"
+          test "$(printf '%s\n' "$migration" | wc -l)" -eq 1
+          cp scripts/ci/hts-certificate-permissions.sql "$migration"
+          printf 'GENERATED_MIGRATION=%s\n' "$migration"
+          sha256sum "$migration"
+          mkdir -p migration-artifact
+          cp "$migration" migration-artifact/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hts-certificate-permissions-migration
+          path: migration-artifact/
+          if-no-files-found: error
+          retention-days: 7
