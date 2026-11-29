@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getApiAuthContext } from '@/lib/supabase/api-auth'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { generateCertificateHTML } from '@/lib/certificate-generator'
 import { generateCertificatePDF } from '@/lib/certificates/pdf-generator'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
@@ -122,11 +123,13 @@ export async function GET(
       logoUrl: template?.logo_url || template?.design_settings?.logo_url,
     })
 
-    // Increment view count
-    await supabase
+    // Authorization above is required before updating the protected counter.
+    const { error: countError } = await createAdminClient()
       .from('certificates')
       .update({ view_count: (certificate.view_count || 0) + 1 })
       .eq('certificate_id', id)
+      .eq('tenant_id', tenantId)
+    if (countError) console.error('Certificate view count update failed:', countError.message)
 
     return new NextResponse(html, {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' },
