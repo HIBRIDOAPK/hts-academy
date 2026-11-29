@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/hts-visual-review.yml'
       - 'tests/preview/**'
+      - 'app/**/auth/**'
+      - 'app/**/layout.tsx'
+      - 'lib/themes/**'
+      - 'public/brand/**'
       - 'playwright.preview.config.ts'
   workflow_dispatch:
 permissions:
@@ -19,6 +23,7 @@ jobs:
     env:
       NEXT_PUBLIC_PLATFORM_DOMAIN: lvh.me:3000
       NEXT_PUBLIC_APP_URL: http://lvh.me:3000
+      HTS_PRIVATE_PREVIEW: "true"
       NEXT_PUBLIC_APP_NAME: HTS ACADEMY
       NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
       NEXT_TELEMETRY_DISABLED: "1"

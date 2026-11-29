@@ -12,6 +12,10 @@ test('capture Spanish application screens with synthetic accounts', async ({ bro
   const signIn = await guest.newPage()
   await signIn.goto(base + '/es/auth/login')
   await expect(signIn.locator('input[type=email]')).toBeVisible()
+  await expect(signIn.getByTestId('login-signup-link')).toHaveCount(0)
+  await signIn.goto(base + '/es/auth/sign-up')
+  await expect(signIn).toHaveURL(/\/es\/auth\/login$/)
+  await expect(signIn.locator('input[type=email]')).toBeVisible()
   await signIn.screenshot({ path: info.outputPath('01-login.png'), fullPage: true })
   await guest.close()
 
@@ -39,6 +43,9 @@ test('capture Spanish application screens with synthetic accounts', async ({ bro
         expect(response?.status()).toBe(200)
         await expect(page).toHaveURL(new RegExp(route + '(?:[/?]|$)'))
         await expect(page.locator('body')).not.toContainText('Application error')
+        if (name.endsWith('-courses')) {
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        }
         await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true })
       }
     } finally {

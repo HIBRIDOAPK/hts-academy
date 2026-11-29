@@ -48,6 +48,7 @@ import {
     CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { useTenant } from "@/components/tenant/tenant-provider"
+import { HTS_PREVIEW_BRAND } from "@/lib/themes/hts-preview"
 import { useLogout } from "@/hooks/use-logout"
 import { useActiveNav } from "@/hooks/use-active-nav"
 import { useNotificationCounts } from "@/components/notifications/notification-counts"
@@ -204,6 +205,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
 
     const schoolName = tenant?.name || t('platform')
     const logoUrl = tenant?.logo_url
+    const isHtsLogo = logoUrl === HTS_PREVIEW_BRAND.logo
     const initials = schoolName.slice(0, 2).toUpperCase()
 
     const navItems = React.useMemo((): NavItem[] => {
@@ -313,10 +315,11 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
                                 {logoUrl ? (
                                     <Image
                                         src={logoUrl}
-                                        alt={schoolName}
+                                        alt={isHtsLogo ? "" : schoolName}
                                         width={32}
                                         height={32}
-                                        className="size-8 object-cover"
+                                        unoptimized={isHtsLogo}
+                                        className={isHtsLogo ? "size-8 bg-background object-contain" : "size-8 object-cover"}
                                     />
                                 ) : (
                                     <span className="text-xs font-bold">{initials}</span>
