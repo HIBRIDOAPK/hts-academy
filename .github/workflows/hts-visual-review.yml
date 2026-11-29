@@ -1,7 +1,7 @@
 name: HTS revisión visual de la aplicación
 on:
   push:
-    branches: [hts-preparacion-lanzamiento]
+    branches: [hts-integracion, hts-preparacion-lanzamiento]
     paths:
       - '.github/workflows/hts-visual-review.yml'
       - 'tests/preview/**'

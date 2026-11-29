@@ -1,7 +1,7 @@
 name: HTS certificados E2E aislados
 on:
   push:
-    branches: [hts-pruebas-certificados]
+    branches: [hts-integracion, hts-pruebas-certificados]
     paths:
       - '.github/workflows/hts-certificates-e2e.yml'
       - 'tests/playwright/certificate-issuance.spec.ts'
