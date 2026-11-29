@@ -22,6 +22,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
 
   return {
     locale,
+    timeZone: 'America/Lima',
     messages: (await import(`./messages/${locale}.json`)).default,
   }
 })
