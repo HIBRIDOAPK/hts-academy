@@ -130,6 +130,13 @@ export async function joinSchool({
     }
   }
 
+  // Private HTS preview: creating or restoring a membership requires an
+  // invitation that was successfully claimed for this user and tenant.
+  // This applies to web and native callers of the shared join service.
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && !viaInvite) {
+    return { ok: false, code: 'failed', error: 'HTS Academy: a valid invitation is required.' }
+  }
+
   // The invitation was spent before the membership write below; give it back if
   // that write fails, so a seat-limit race does not burn the invitee's link.
   const releaseInvitation = async () => {
@@ -284,6 +291,9 @@ export async function canJoinWithoutAsking({
   tenantId: string
   inviteToken?: string | null
 }): Promise<boolean> {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') {
+    return hasValidInvitation({ admin, user, tenantId, inviteToken })
+  }
   const { data: memberships } = await admin
     .from('tenant_users')
     .select('tenant_id')
