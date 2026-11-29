@@ -24,16 +24,16 @@ import type { AiAnnotations } from './types'
 export const STYLE_ANNOTATIONS: AiAnnotations = {
   '*': {
     instructions:
-      'Shared section fields. Leave spacing unset (defaults are tuned). Style with tokens, never colours.',
+      'Use default spacing and tokens; no colours.',
     fields: {
       tone: {
         instructions:
-          'Background. Alternate default/muted; brand or inverse for 1-2 emphasis sections (CTA, stats). Always readable.',
+          'Alternate default/muted; brand or inverse for 1-2 highlights (CTA, stats). Ensure readability.',
       },
       align: { instructions: 'Keep default unless asked.' },
       anchorId: {
         instructions:
-          'Lowercase slug (a-z, 0-9, -) for "#slug" links, e.g. about. Already set on the first of each type: faq, pricing, contact, team, features, courses, catalog, testimonials, curriculum, instructor, programs.',
+          'Lowercase slug [a-z0-9-] for "#slug"; first sections have IDs: faq, pricing, contact, team, features, courses, catalog, testimonials, curriculum, instructor, programs.',
       },
       hideOn: { instructions: 'Keep none unless asked.' },
     },
