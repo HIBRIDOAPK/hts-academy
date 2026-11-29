@@ -1,0 +1,81 @@
+name: HTS piloto comercial aislado
+on:
+  push:
+    branches: [hts-alta-privada]
+    paths:
+      - '.github/workflows/hts-commercial-pilot.yml'
+      - 'tests/playwright/manual-sale-settlement.spec.ts'
+      - 'tests/playwright/manual-payment-confirmation-rpc.spec.ts'
+      - 'tests/playwright/enrollment-flows.spec.ts'
+      - 'tests/unit/manual-payment-accounts.test.ts'
+      - 'tests/unit/manual-payment-report.test.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-commercial-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_PLATFORM_DOMAIN: lvh.me:3000
+      NEXT_PUBLIC_APP_URL: http://lvh.me:3000
+      HTS_PRIVATE_PREVIEW: "false"
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      BASE_URL: http://lvh.me:3000
+      E2E_TENANT_BASE_URL: http://code-academy.lvh.me:3000
+      CERTIFICATE_ENCRYPTION_KEY: ci-certificate-key-synthetic
+      AI_KEYS_ENCRYPTION_KEYS: '{"1":"ZTJlLWNpLXN5bnRoZXRpYy1haS1rZXlzLTMyYnl0ZXM="}'
+      AI_KEYS_ACTIVE_VERSION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Resolve local tenant hosts
+        run: echo "127.0.0.1 lvh.me default.lvh.me code-academy.lvh.me qa-manual-sale.lvh.me" | sudo tee -a /etc/hosts
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Start disposable local database
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local database configuration
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Require local database
+        run: |
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+      - name: Validate Yape, Plin and bank transfer presets and payment reports
+        run: npx vitest run tests/unit/manual-payment-accounts.test.ts tests/unit/manual-payment-report.test.ts tests/unit/manual-payment-method.test.ts tests/unit/payment-request-dedupe.test.ts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Run manual payment, settlement and enrollment tests without real money
+        run: npx playwright test tests/playwright/manual-sale-settlement.spec.ts tests/playwright/manual-payment-confirmation-rpc.spec.ts tests/playwright/enrollment-flows.spec.ts --project=desktop-chromium --retries=0
+      - name: Reject skipped commercial tests
+        run: |
+          node -e 'const r=require("./playwright-report/results.json"); if(r.stats.skipped!==0 || r.stats.unexpected!==0 || r.stats.expected<1) { console.error(r.stats); process.exit(1); } console.log(r.stats)'
+      - name: Stop disposable local database
+        if: always()
+        run: supabase stop --no-backup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-commercial-pilot-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: error
