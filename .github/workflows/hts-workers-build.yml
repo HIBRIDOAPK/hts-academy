@@ -75,7 +75,7 @@ jobs:
           status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-create-school-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/create-school)
           echo "Create school HTTP: $status"
           test "$status" = 307
-          grep -Ei '^location: (http://127\.0\.0\.1:8787)?/es/auth/login[[:space:]]*
+          grep -Ei '^location: (http://127[.]0[.]0[.]1:8787)?/es/auth/login[[:space:]]*$' worker-create-school-headers.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,19 +85,6 @@ jobs:
             worker-login.html
             worker-signup-headers.txt
             worker-create-school-headers.txt
-            worker-signup-final.html
-            robots.txt
-          if-no-files-found: ignore
-          retention-days: 7
- worker-create-school-headers.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: hts-workers-diagnostics
-          path: |
-            worker-preview.log
-            worker-login.html
-            worker-signup-headers.txt
             worker-signup-final.html
             robots.txt
           if-no-files-found: ignore
