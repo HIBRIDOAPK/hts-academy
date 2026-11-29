@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Media overlays keep their contrast independently of light and dark themes. */
+  --color-media-backdrop: #000;
+  --color-media-foreground: #fff;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
