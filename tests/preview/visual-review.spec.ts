@@ -10,7 +10,7 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(db.hostname) ||
 test('capture Spanish application screens with synthetic accounts', async ({ browser }, info) => {
   const guest = await browser.newContext({ locale: 'es-PE' })
   const signIn = await guest.newPage()
-  await signIn.goto(base + '/es/auth/login')
+  await signIn.goto(base + '/es')
   await expect(signIn.locator('input[type=email]')).toBeVisible()
   await expect(signIn.getByTestId('login-signup-link')).toHaveCount(0)
   await signIn.goto(base + '/es/auth/sign-up')

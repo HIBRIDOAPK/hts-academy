@@ -11,6 +11,8 @@ import { PuckPageRenderer } from "@/components/public/landing-page/puck-page-ren
 import type { Data } from "@measured/puck";
 import { getLandingData } from "@/lib/puck/utils/landing-data";
 import { readRootMeta } from "@/lib/puck/utils/root-meta";
+import { isHtsPrivatePreview } from "@/lib/themes/hts-preview";
+import { redirect } from "next/navigation";
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
 
@@ -42,7 +44,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return buildPageMetadata({ title: t('home.title'), description: t('defaultDescription'), path: '/', locale })
 }
 
-export default async function LandingPage() {
+export default async function LandingPage({ params }: { params: Promise<{ locale: string }> }) {
+  if (isHtsPrivatePreview()) {
+    const { locale } = await params
+    redirect(`/${locale}/dashboard`)
+  }
+
   // Branch to school landing page on subdomains
   const tenantId = await getCurrentTenantId()
   if (tenantId !== DEFAULT_TENANT_ID) {
