@@ -45,6 +45,17 @@ describe('normalizeManualPaymentAccounts', () => {
     expect(a.id).toBe('preset-zelle')
   })
 
+  it.each([
+    ['yape', 'Yape', { identifier: '900000001' }],
+    ['plin', 'Plin', { identifier: '900000002' }],
+    ['bank_transfer', 'Transferencia bancaria', { bank: 'Banco', identifier: 'CCI' }],
+  ] as const)('keeps a complete %s account with its stable id', (kind, method, details) => {
+    const [account] = normalizeManualPaymentAccounts([{ kind, ...details }])
+    expect(account).toMatchObject({ id: `preset-${kind}`, method, ...details })
+    expect(isManualPaymentAccountComplete(account)).toBe(true)
+    expect(isManualPaymentAccountComplete({ ...account, identifier: null })).toBe(false)
+  })
+
   it('demotes a duplicate preset to a custom row instead of dropping it', () => {
     const out = normalizeManualPaymentAccounts([
       { kind: 'zelle', method: 'Zelle', email: 'a@b.co' },

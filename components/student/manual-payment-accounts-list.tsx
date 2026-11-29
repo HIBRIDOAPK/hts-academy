@@ -77,9 +77,10 @@ export function ManualPaymentAccountsList({
   if (visible.length === 0) return null
 
   const label = (account: ManualPaymentAccount, key: ManualPaymentFieldKey) => {
-    // Two presets reuse a generic column for something more specific.
-    if (account.kind === 'binance' && key === 'identifier') return t('fields.binancePayId')
-    if (account.kind === 'pago_movil' && key === 'identifier') return t('fields.phone')
+    if (key === 'identifier') {
+      if (account.kind === 'binance') return t('fields.binancePayId')
+      if (account.kind === 'pago_movil' || account.kind === 'yape' || account.kind === 'plin') return t('fields.phone')
+    }
     return t(`fields.${key}`)
   }
 

@@ -66,7 +66,7 @@ function sourceFiles(dir: string, acc: string[] = []): string[] {
  * imported so the guard reads the same artifact a reviewer would check by hand.
  */
 function columnsOf(table: string): Set<string> {
-  const types = readFileSync('lib/database.types.ts', 'utf8')
+  const types = readFileSync('lib/database.types.ts', 'utf8').replaceAll('\r\n', '\n')
   const start = types.indexOf(`      ${table}: {\n        Row: {\n`)
   if (start < 0) throw new Error(`table ${table} not found in database.types.ts`)
   const rowStart = types.indexOf('Row: {', start) + 'Row: {'.length

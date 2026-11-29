@@ -38,6 +38,9 @@ const KIND_ICONS: Record<ManualPaymentKind, Icon> = {
   zinli: IconWallet,
   cash: IconCash,
   pago_movil: IconDeviceMobile,
+  yape: IconDeviceMobile,
+  plin: IconDeviceMobile,
+  bank_transfer: IconBuildingBank,
 }
 
 /** A fresh free-text row. The id only has to be stable within this school's list. */

@@ -4954,6 +4954,50 @@
                     "note": "Where, when and who the student should hand the cash to"
                   }
                 },
+                "yape": {
+                  "name": "Yape",
+                  "description": "Receive manual payments through Yape.",
+                  "fields": {
+                    "identifier": "Phone number",
+                    "holder": "Account holder",
+                    "note": "Additional instructions"
+                  },
+                  "placeholders": {
+                    "identifier": "Mobile number",
+                    "holder": "Account holder name",
+                    "note": "Anything else the student should know"
+                  }
+                },
+                "plin": {
+                  "name": "Plin",
+                  "description": "Receive manual payments through Plin.",
+                  "fields": {
+                    "identifier": "Phone number",
+                    "holder": "Account holder",
+                    "note": "Additional instructions"
+                  },
+                  "placeholders": {
+                    "identifier": "Mobile number",
+                    "holder": "Account holder name",
+                    "note": "Anything else the student should know"
+                  }
+                },
+                "bank_transfer": {
+                  "name": "Bank transfer",
+                  "description": "Receive transfers to your bank account.",
+                  "fields": {
+                    "bank": "Bank",
+                    "identifier": "Account number or CCI",
+                    "holder": "Account holder",
+                    "note": "Additional instructions"
+                  },
+                  "placeholders": {
+                    "bank": "Bank name",
+                    "identifier": "Account number or CCI",
+                    "holder": "Account holder name",
+                    "note": "Anything else the student should know"
+                  }
+                },
                 "pago_movil": {
                   "name": "Pago Móvil",
                   "description": "Mobile bank transfer.",

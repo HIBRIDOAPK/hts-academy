@@ -90,7 +90,7 @@ function sourceFiles(): string[] {
   const out: string[] = []
   for (const root of ROOTS) {
     for (const entry of readdirSync(resolve(ROOT, root), { recursive: true }) as string[]) {
-      const path = join(root, entry)
+      const path = join(root, entry).replaceAll('\\', '/')
       if (/\.tsx?$/.test(path) && !EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix))) out.push(path)
     }
   }
@@ -191,7 +191,7 @@ describe('palette class guard — the detector itself', () => {
 
   it('exempts only paths that exist', () => {
     const all = ROOTS.flatMap((root) =>
-      (readdirSync(resolve(ROOT, root), { recursive: true }) as string[]).map((entry) => join(root, entry))
+      (readdirSync(resolve(ROOT, root), { recursive: true }) as string[]).map((entry) => join(root, entry).replaceAll('\\', '/'))
     )
     for (const prefix of EXEMPT_PREFIXES) expect(all.some((path) => path.startsWith(prefix)), prefix).toBe(true)
   })

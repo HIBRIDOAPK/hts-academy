@@ -3,15 +3,13 @@
  * client bundles; mirrors the `platform_bank_accounts` CHECKs so the form fails
  * with a field error, not a 23514.
  *
- * An account is a bank transfer (`bank`) or one of the same catalog methods
- * schools configure (`lib/payments/manual-payment-accounts.ts`). Columns are
+ * The account kinds match the platform billing database constraint. Columns are
  * shared across methods: the Binance Pay ID and the Pago Móvil phone live in
  * `accountNumber`, the Pago Móvil cédula/RIF in `document`.
  */
 import { z } from 'zod'
-import { MANUAL_PAYMENT_KINDS } from '@/lib/payments/manual-payment-accounts'
 
-export const PLATFORM_ACCOUNT_KINDS = ['bank', ...MANUAL_PAYMENT_KINDS] as const
+export const PLATFORM_ACCOUNT_KINDS = ['bank', 'zelle', 'binance', 'paypal', 'zinli', 'cash', 'pago_movil'] as const
 export type PlatformAccountKind = (typeof PLATFORM_ACCOUNT_KINDS)[number]
 
 export function isPlatformAccountKind(value: unknown): value is PlatformAccountKind {

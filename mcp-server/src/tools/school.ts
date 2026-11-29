@@ -143,7 +143,7 @@ export const updateSchoolSettingsInput = z.object({
     .max(50)
     .optional()
     .describe(
-      "Replaces the school's whole list of offline payment accounts (max 12 kept). Each item: { kind?: zelle|binance|paypal|zinli|cash|pago_movil, method, bank, identifier, email, holder, document, note }. Unknown fields are dropped; never put API keys or passwords here, students can read this list"
+      "Replaces the school's whole list of offline payment accounts (max 12 kept). Each item: { kind?: zelle|binance|paypal|zinli|cash|pago_movil|yape|plin|bank_transfer, method, bank, identifier, email, holder, document, note }. Unknown fields are dropped; never put API keys or passwords here, students can read this list"
     ),
 });
 

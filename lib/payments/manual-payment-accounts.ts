@@ -34,6 +34,9 @@ export const MANUAL_PAYMENT_KINDS = [
   'paypal',
   'zinli',
   'cash',
+  'yape',
+  'plin',
+  'bank_transfer',
   'pago_movil',
 ] as const
 
@@ -93,6 +96,22 @@ export const MANUAL_KIND_FIELDS: Record<ManualPaymentKind, ManualPaymentFieldSpe
     { key: 'note', required: false, multiline: true },
   ],
   cash: [{ key: 'note', required: true, multiline: true }],
+  yape: [
+    { key: 'identifier', required: true },
+    { key: 'holder', required: false },
+    { key: 'note', required: false, multiline: true },
+  ],
+  plin: [
+    { key: 'identifier', required: true },
+    { key: 'holder', required: false },
+    { key: 'note', required: false, multiline: true },
+  ],
+  bank_transfer: [
+    { key: 'bank', required: true },
+    { key: 'identifier', required: true },
+    { key: 'holder', required: false },
+    { key: 'note', required: false, multiline: true },
+  ],
   pago_movil: [
     { key: 'bank', required: true },
     { key: 'identifier', required: true },
@@ -109,6 +128,9 @@ export const MANUAL_KIND_METHOD: Record<ManualPaymentKind, string> = {
   paypal: 'PayPal',
   zinli: 'Zinli',
   cash: 'Cash',
+  yape: 'Yape',
+  plin: 'Plin',
+  bank_transfer: 'Transferencia bancaria',
   pago_movil: 'Pago Móvil',
 }
 

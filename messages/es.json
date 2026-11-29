@@ -4954,6 +4954,50 @@
                     "note": "Dónde, cuándo y a quién debe entregar el efectivo el estudiante"
                   }
                 },
+                "yape": {
+                  "name": "Yape",
+                  "description": "Recibe pagos manuales por Yape.",
+                  "fields": {
+                    "identifier": "Número de teléfono",
+                    "holder": "Titular de la cuenta",
+                    "note": "Instrucciones adicionales"
+                  },
+                  "placeholders": {
+                    "identifier": "Número de celular",
+                    "holder": "Nombre del titular",
+                    "note": "Algo más que el estudiante deba saber"
+                  }
+                },
+                "plin": {
+                  "name": "Plin",
+                  "description": "Recibe pagos manuales por Plin.",
+                  "fields": {
+                    "identifier": "Número de teléfono",
+                    "holder": "Titular de la cuenta",
+                    "note": "Instrucciones adicionales"
+                  },
+                  "placeholders": {
+                    "identifier": "Número de celular",
+                    "holder": "Nombre del titular",
+                    "note": "Algo más que el estudiante deba saber"
+                  }
+                },
+                "bank_transfer": {
+                  "name": "Transferencia bancaria",
+                  "description": "Recibe transferencias en tu cuenta bancaria.",
+                  "fields": {
+                    "bank": "Banco",
+                    "identifier": "Cuenta o CCI",
+                    "holder": "Titular de la cuenta",
+                    "note": "Instrucciones adicionales"
+                  },
+                  "placeholders": {
+                    "bank": "Nombre del banco",
+                    "identifier": "Número de cuenta o CCI",
+                    "holder": "Nombre del titular",
+                    "note": "Algo más que el estudiante deba saber"
+                  }
+                },
                 "pago_movil": {
                   "name": "Pago Móvil",
                   "description": "Transferencia bancaria móvil.",

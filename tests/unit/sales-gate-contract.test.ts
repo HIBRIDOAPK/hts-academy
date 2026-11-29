@@ -249,7 +249,7 @@ function detectSaleWrites(fileName: string, src: string, saleRpcs: ReadonlySet<s
 }
 
 const files = ['app', 'lib', 'components', 'mcp-server/src'].flatMap((d) => walk(join(root, d)))
-const sites = files.flatMap((f) => detectSaleWrites(relative(root, f), readFileSync(f, 'utf8')))
+const sites = files.flatMap((f) => detectSaleWrites(relative(root, f).replaceAll('\\', '/'), readFileSync(f, 'utf8')))
 
 describe('fee sales gate contract (#929)', () => {
   describe('the detector', () => {

@@ -432,7 +432,7 @@ function inputModeFor(
   kind: ManualPaymentKind | null,
   key: ManualPaymentFieldKey,
 ): 'tel' | 'numeric' | undefined {
-  if (key === 'identifier' && kind === 'pago_movil') return 'tel'
+  if (key === 'identifier' && (kind === 'pago_movil' || kind === 'yape' || kind === 'plin')) return 'tel'
   if (key === 'identifier' && kind === 'binance') return 'numeric'
   return undefined
 }

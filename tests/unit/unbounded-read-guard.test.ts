@@ -169,7 +169,7 @@ function scanRepository(): Map<string, string[]> {
   for (const file of sourceFiles()) {
     for (const chain of extractChains(readFileSync(file, 'utf8'))) {
       if (!isUnboundedRead(chain)) continue
-      const key = `${file}::${chain.table}`
+      const key = `${file.replaceAll('\\', '/')}::${chain.table}`
       found.set(key, [...(found.get(key) ?? []), chain.text.replace(/\s+/g, ' ').slice(0, 120)])
     }
   }

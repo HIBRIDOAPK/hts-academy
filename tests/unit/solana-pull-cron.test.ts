@@ -32,7 +32,7 @@ describe('scheduled native renewal', () => {
       .toEqual([{ path: '/api/cron/solana-pull', schedule: '*/10 * * * *' }])
   })
   it('resolves native renewal in the actual Dokploy GitHub scheduler', () => {
-    const workflow = readFileSync('.github/workflows/cron.yml', 'utf8')
+    const workflow = readFileSync('.github/workflows/cron.yml', 'utf8').replaceAll('\r\n', '\n')
     const block = workflow.match(/case "\$\{SCHEDULE:-\}" in[\s\S]*?esac/)
     expect(block).not.toBeNull()
     const routes = execFileSync('bash', ['-c', `${block![0]}\nprintf '%s' "$routes"`], {

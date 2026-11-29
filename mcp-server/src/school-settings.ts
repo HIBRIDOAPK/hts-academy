@@ -136,6 +136,9 @@ export const MANUAL_PAYMENT_KINDS = [
   "paypal",
   "zinli",
   "cash",
+  "yape",
+  "plin",
+  "bank_transfer",
   "pago_movil",
 ] as const;
 
@@ -160,6 +163,9 @@ const MANUAL_KIND_METHOD: Record<ManualPaymentKind, string> = {
   paypal: "PayPal",
   zinli: "Zinli",
   cash: "Cash",
+  yape: "Yape",
+  plin: "Plin",
+  bank_transfer: "Transferencia bancaria",
   pago_movil: "Pago Móvil",
 };
 
