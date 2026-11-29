@@ -171,3 +171,32 @@ describe('hasValidInvitation / canJoinWithoutAsking', () => {
     expect(await canJoinWithoutAsking({ admin: fakeAdmin({ invitations: [invite()], memberships }).admin, user, tenantId: TENANT, inviteToken: TOKEN })).toBe(true)
   })
 })
+
+
+describe('HTS private academy admission', () => {
+  it('requires an accepted invitation even for a first-time account', async () => {
+    vi.stubEnv('HTS_PRIVATE_PREVIEW', 'true')
+    try {
+      const user = { id: 'u1', email: 'owner@example.com' }
+      for (const token of [undefined, 'invalid', 'cd'.repeat(32)]) {
+        const f = fakeAdmin({ invitations: [invite()] })
+        expect(await canJoinWithoutAsking({ admin: f.admin, user, tenantId: TENANT, inviteToken: token })).toBe(false)
+        expect(await joinSchool({ admin: f.admin, user, tenantId: TENANT, inviteToken: token })).toMatchObject({ ok: false })
+        expect(f.inserted).toHaveLength(0)
+        expect(f.invitations[0].status).toBe('pending')
+      }
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it('honors a valid invitation and preserves the normal invited role', async () => {
+    vi.stubEnv('HTS_PRIVATE_PREVIEW', 'true')
+    try {
+      const f = fakeAdmin({ invitations: [invite({ role: 'student' })] })
+      const user = { id: 'u1', email: 'owner@example.com' }
+      expect(await canJoinWithoutAsking({ admin: f.admin, user, tenantId: TENANT, inviteToken: TOKEN })).toBe(true)
+      expect(await joinSchool({ admin: f.admin, user, tenantId: TENANT, inviteToken: TOKEN })).toMatchObject({ ok: true, role: 'student' })
+      expect(f.inserted).toHaveLength(1)
+      expect(f.invitations[0].status).toBe('accepted')
+    } finally { vi.unstubAllEnvs() }
+  })
+})
