@@ -9451,6 +9451,8 @@
     "enrollFree": "Enroll for free"
   },
   "joinSchool": {
+    "privateTitle": "Invitation required",
+    "privateBody": "Contact the academy administrator to request access.",
     "notFoundTitle": "School Not Found",
     "notFoundDescription": "The school you're trying to join doesn't exist or is no longer available.",
     "returnHome": "Return to Home",
