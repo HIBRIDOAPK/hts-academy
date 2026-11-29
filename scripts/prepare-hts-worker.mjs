@@ -1,0 +1,84 @@
+import { readFile, rename, writeFile } from 'node:fs/promises'
+
+const mode = process.argv[2]
+if (mode !== '--smoke' && mode !== '--preview') {
+  throw new Error('Use --smoke for local CI or --preview for the private Cloudflare Worker')
+}
+
+const preview = mode === '--preview'
+const workerName = preview ? 'hts-academy-preview' : 'hts-academy-test'
+const host = preview ? 'hts-academy-preview.megamarket-offcial.workers.dev' : '127.0.0.1:8787'
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+
+if (!supabaseUrl || !publishableKey) throw new Error('Missing public Supabase configuration')
+if (preview && supabaseUrl !== 'https://yaygrlfqfkjamlvbdhjq.supabase.co') {
+  throw new Error('The private Worker must use the HTS Academy Supabase project')
+}
+
+const config = await readFile('vite.config.ts', 'utf8')
+if (!config.includes('vinext') || !config.includes('@cloudflare/vite-plugin')) {
+  throw new Error('Run vinext init for Cloudflare before preparing the Worker')
+}
+await rename('vite.config.ts', 'vite.generated.ts')
+
+await writeFile('worker-badge-disabled.mjs', `
+// PDF and QR stay enabled. PNG badges use native Node addons.
+export async function generateAndUploadBadge() {
+  return null;
+}
+`)
+
+await writeFile('vite.config.ts', `
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { defineConfig, mergeConfig, type UserConfigFn } from 'vite'
+import generatedConfig from './vite.generated.ts'
+
+const require = createRequire(import.meta.url)
+const rpcWebSockets = join(dirname(require.resolve('rpc-websockets')), 'index.browser.mjs')
+
+export default defineConfig(async (env) => {
+  const base = typeof generatedConfig === 'function'
+    ? await (generatedConfig as UserConfigFn)(env)
+    : await generatedConfig
+  return mergeConfig(base, {
+    define: {
+      'process.env.NEXT_PUBLIC_SUPABASE_URL': ${JSON.stringify(JSON.stringify(supabaseUrl))},
+      'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY': ${JSON.stringify(JSON.stringify(publishableKey))},
+      'process.env.NEXT_PUBLIC_PLATFORM_DOMAIN': ${JSON.stringify(JSON.stringify(host))},
+    },
+    resolve: {
+      alias: [
+        { find: /^rpc-websockets$/, replacement: rpcWebSockets },
+        { find: /^\\.\\/badge-generator$/, replacement: join(import.meta.dirname, 'worker-badge-disabled.mjs') },
+      ],
+    },
+  })
+})
+`)
+
+await writeFile('cloudflare.config.ts', `
+import { bindings, defineConfig, defineWorker } from 'cf/config'
+
+export default defineConfig({
+  worker: defineWorker({
+    name: ${JSON.stringify(workerName)},
+    entrypoint: 'vinext/server/fetch-handler',
+    compatibilityDate: '2026-11-29',
+    compatibilityFlags: ['nodejs_compat'],
+    workersDev: ${preview},
+    previewUrls: false,
+    assets: {
+      htmlHandling: 'none',
+      notFoundHandling: 'none',
+      runWorkerFirst: ['/*', '!/_next/static/*', '!/*/_next/static/*'],
+    },
+    env: {
+      ASSETS: bindings.assets(),
+      HTS_PRIVATE_PREVIEW: bindings.text('true'),
+      ${preview ? 'SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),' : ''}
+    },
+  }),
+})
+`)
