@@ -8,6 +8,7 @@ if (mode !== '--smoke' && mode !== '--preview') {
 const preview = mode === '--preview'
 const workerName = preview ? 'hts-academy-preview' : 'hts-academy-test'
 const host = preview ? 'hts-academy-preview.megamarket-offcial.workers.dev' : '127.0.0.1:8787'
+const appUrl = `${preview ? 'https' : 'http'}://${host}`
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 
@@ -48,6 +49,7 @@ export default defineConfig(async (env) => {
       'process.env.NEXT_PUBLIC_SUPABASE_URL': ${JSON.stringify(JSON.stringify(supabaseUrl))},
       'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY': ${JSON.stringify(JSON.stringify(publishableKey))},
       'process.env.NEXT_PUBLIC_PLATFORM_DOMAIN': ${JSON.stringify(JSON.stringify(host))},
+      'process.env.NEXT_PUBLIC_APP_URL': ${JSON.stringify(JSON.stringify(appUrl))},
     },
     resolve: {
       alias: [
