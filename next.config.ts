@@ -84,6 +84,7 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(withNextIntl(nextConfig), {
+  telemetry: false,
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
