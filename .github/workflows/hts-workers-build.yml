@@ -1,7 +1,7 @@
 name: HTS compatibilidad Cloudflare para vista previa
 on:
   push:
-    branches: [hts-preparacion-lanzamiento, hts-integracion]
+    branches: [hts-preparacion-lanzamiento, hts-integracion, hts-continuidad-chatgpt]
     paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'scripts/prepare-hts-worker.mjs', 'lib/tenant/cookie-domain.ts', 'proxy.ts', 'app/**/auth/**', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
   workflow_dispatch:
 permissions:
@@ -58,8 +58,20 @@ jobs:
           fi
           grep -qi 'type="password"' worker-login.html
           status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-signup-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/auth/sign-up)
-          test "$status" = 307 -o "$status" = 308
-          grep -Ei '^location: .*/es/auth/login' worker-signup-headers.txt
+          echo "Signup HTTP: $status"
+          # Accept standard redirect responses, but never a public signup page.
+          case "$status" in 301|302|303|307|308) ;; *) cat worker-preview.log; exit 1 ;; esac
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const header = readFileSync("worker-signup-headers.txt", "utf8").match(/^location:\s*(.+)$/im);
+            if (!header) throw new Error("Signup redirect missing");
+            const url = new URL(header[1].trim(), "http://127.0.0.1:8787");
+            console.log("Signup redirect path:", url.pathname);
+            if (url.origin !== "http://127.0.0.1:8787" || url.pathname !== "/es/auth/login") process.exit(1);
+          '
+          # Follow the redirect and confirm the actual login form is rendered.
+          curl --fail --silent --show-error --max-time 20 -L --max-redirs 3 http://127.0.0.1:8787/es/auth/sign-up > worker-signup-final.html
+          grep -qi 'type="password"' worker-signup-final.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,6 +80,7 @@ jobs:
             worker-preview.log
             worker-login.html
             worker-signup-headers.txt
+            worker-signup-final.html
             robots.txt
           if-no-files-found: ignore
           retention-days: 7

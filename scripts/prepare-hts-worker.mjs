@@ -44,6 +44,7 @@ export default defineConfig(async (env) => {
     : await generatedConfig
   return mergeConfig(base, {
     define: {
+      'process.env.HTS_PRIVATE_PREVIEW': JSON.stringify('true'),
       'process.env.NEXT_PUBLIC_SUPABASE_URL': ${JSON.stringify(JSON.stringify(supabaseUrl))},
       'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY': ${JSON.stringify(JSON.stringify(publishableKey))},
       'process.env.NEXT_PUBLIC_PLATFORM_DOMAIN': ${JSON.stringify(JSON.stringify(host))},
