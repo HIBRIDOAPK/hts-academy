@@ -209,7 +209,7 @@ export const Header: ComponentConfig<HeaderProps> = {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={cn('md:hidden', transparent && 'text-white')}
+                  className={cn('md:hidden', transparent && 'text-media-foreground')}
                   aria-label={t('openMenu')}
                 />
               }
