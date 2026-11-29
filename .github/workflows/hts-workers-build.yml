@@ -1,8 +1,8 @@
-name: HTS prueba de compilación Workers
+name: HTS compatibilidad Cloudflare para vista previa
 on:
   push:
-    branches: [hts-verificacion-aislada]
-    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'package.json', 'package-lock.json', 'lib/certificates/**']
+    branches: [hts-preparacion-lanzamiento]
+    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - name: Instalar herramienta de diagnóstico
         run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext@1.4.7
       - name: Inicializar configuración temporal de compilación
-        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-test --cdn-cache=none --data-cache=none --image-optimization=none
+        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-preview --cdn-cache=none --data-cache=none --image-optimization=none
       - name: Configurar dependencias compatibles con Workers
         run: |
           mv vite.config.ts vite.generated.ts
@@ -67,6 +67,9 @@ jobs:
           test -d "$bundle"
           bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
           echo "Worker bundle: $bytes bytes without source maps"
+          gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Estimated compressed modules: $gzip_bytes bytes (diagnostic only)"
+          du -ah "$bundle" | sort -hr | head -20 || true
           test "$bytes" -le 67108864
           npm run start:vinext -- --host 127.0.0.1 --port 8787 --strictPort > worker-preview.log 2>&1 &
           preview=$!
@@ -76,3 +79,15 @@ jobs:
             exit 1
           fi
           grep -Fx 'User-agent: *' robots.txt
+          # Inspect the actual login response; without real DB configuration it may fail.
+          curl --silent --show-error --max-time 20 -o worker-login.html -w 'Login HTTP: %{http_code}\n' http://127.0.0.1:8787/es/auth/login || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-workers-diagnostics
+          path: |
+            worker-preview.log
+            worker-login.html
+            robots.txt
+          if-no-files-found: ignore
+          retention-days: 7

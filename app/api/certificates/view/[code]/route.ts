@@ -10,6 +10,8 @@ import { generateCertificateHTML } from '@/lib/certificate-generator'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
 import { resolveCertificateDesign } from '@/lib/certificates/default-design'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ code: string }> }
@@ -42,12 +44,16 @@ export async function GET(
     }
 
     if (certificate.revoked_at) {
-      return new NextResponse('This certificate has been revoked', { status: 410 })
+      return new NextResponse('This certificate has been revoked', { status: 410, headers: { 'Cache-Control': 'no-store' } })
+    }
+
+    if (certificate.expires_at && new Date(certificate.expires_at).getTime() <= Date.now()) {
+      return new NextResponse('This certificate has expired', { status: 410, headers: { 'Cache-Control': 'no-store' } })
     }
 
     const studentName =
-      certificate.profiles?.full_name ||
       certificate.credential_json?.credentialSubject?.name ||
+      certificate.profiles?.full_name ||
       'Student'
     const courseTitle =
       certificate.courses?.title ||
@@ -85,7 +91,7 @@ export async function GET(
     return new NextResponse(html, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=3600',
+        'Cache-Control': 'no-store',
       },
     })
   } catch (error) {

@@ -42,6 +42,10 @@ jobs:
       - name: Lint (non-blocking)
         run: npm run lint
         continue-on-error: true
+      # Root TypeScript includes the shared MCP views; install the package that owns their imports.
+      - name: Install shared MCP dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mcp-server
       - name: Typecheck
         run: npm run typecheck
       - name: Unit tests
