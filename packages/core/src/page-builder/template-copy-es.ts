@@ -5,6 +5,15 @@
  * copy changes.
  */
 export const TEMPLATE_COPY_ES: Readonly<Record<string, string>> = {
+  "How it works": "Cómo funciona",
+  "Learn the idea": "Conoce el concepto",
+  "A short lesson that explains one concept.": "Una lección breve que explica un concepto.",
+  "Practice it": "Ponlo en práctica",
+  "Apply it right away in a guided exercise.": "Aplícalo de inmediato en un ejercicio guiado.",
+  "Get feedback": "Recibe retroalimentación",
+  "Find out what to improve and try again.": "Descubre qué mejorar y vuelve a intentarlo.",
+  "Step": "Paso",
+  "What happens in this step.": "Qué sucede en este paso.",
   "Blank": "En blanco",
   "Start from scratch with an empty canvas.": "Empieza desde cero con un lienzo vacío.",
   "Courses": "Cursos",
