@@ -50,7 +50,7 @@ export function CourseTrailer({ title, trailerUrl, thumbnailUrl, category }: Cou
         className="group relative block w-full text-left"
       >
         <CourseCover title={title} thumbnailUrl={cover} category={category} />
-        <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors duration-150 group-hover:bg-black/35">
+        <span className="absolute inset-0 flex items-center justify-center bg-media-backdrop/25 transition-colors duration-150 group-hover:bg-media-backdrop/35">
           <span className="flex items-center gap-2 rounded-full bg-background/95 px-4 py-2 text-sm font-semibold text-foreground shadow-lg">
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
             {t('watch')}
@@ -61,7 +61,7 @@ export function CourseTrailer({ title, trailerUrl, thumbnailUrl, category }: Cou
         <DialogContent className="sm:max-w-4xl p-0 overflow-hidden gap-0">
           <DialogTitle className="sr-only">{t('title', { title })}</DialogTitle>
           {open && (
-            <div className="aspect-video w-full bg-black">
+            <div className="aspect-video w-full bg-media-backdrop">
               {embed ? (
                 <iframe
                   src={src}
