@@ -27,6 +27,7 @@
  */
 import { test, expect } from './utils/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { withSlug } from '../../lib/slug'
 import { BASE, TENANT_BASE } from './utils/constants'
 import { getServiceRoleClient, DEFAULT_TENANT } from './utils/seed-state'
 
@@ -92,7 +93,7 @@ test.afterAll(async () => {
 
 test.describe('Public entry CTAs lead with sign-up (#719)', () => {
   test('the product page offers sign-up first and keeps the product as the destination', async ({ page }) => {
-    const next = encodeURIComponent(`/products/${manualProductId}`)
+    const next = encodeURIComponent(`/products/${withSlug(manualProductId, FIXTURE_PRODUCT_NAME)}`)
 
     await page.goto(`${BASE}/en/products/${manualProductId}`, { waitUntil: 'domcontentloaded' })
 
@@ -124,7 +125,7 @@ test.describe('Public entry CTAs lead with sign-up (#719)', () => {
   })
 
   test('a $0 product takes the free path, not the manual-payment flow (#727)', async ({ page }) => {
-    const next = encodeURIComponent(`/products/${SEEDED_FREE_PRODUCT}`)
+    const next = encodeURIComponent(`/products/${withSlug(SEEDED_FREE_PRODUCT, 'Web Dev Starter')}`)
 
     await page.goto(`${BASE}/es/products/${SEEDED_FREE_PRODUCT}`, { waitUntil: 'domcontentloaded' })
 
