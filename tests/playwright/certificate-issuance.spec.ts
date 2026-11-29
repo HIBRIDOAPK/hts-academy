@@ -1,11 +1,14 @@
 import { test, expect } from './utils/test'
+import { createClient } from '@supabase/supabase-js'
 import { TENANT_BASE as BASE_URL } from './utils/constants'
 
 const STUDENT_EMAIL = 'alice@student.com'
 const STUDENT_PASSWORD = 'password123'
 const COURSE_ID = 2001
 const LAST_LESSON_ID = 2008
-const COURSE_TITLE = 'Python Fundamentals'
+const COURSE_TITLE = 'Python for Beginners'
+const STUDENT_ID = 'a1000000-0000-0000-0000-000000000004'
+const TENANT_ID = '00000000-0000-0000-0000-000000000002'
 
 function requireLocalFixtures() {
   // This scenario mutates seeded lesson completion. Never run against production.
@@ -22,6 +25,29 @@ test.describe('Certificate Issuance E2E', () => {
   test('eligible student receives a verifiable certificate and PDF', async ({ page, browser }, testInfo) => {
     test.setTimeout(90_000)
     requireLocalFixtures()
+
+    // Prepare the prerequisite academic records in the disposable local database.
+    // This is not a test of exam grading; that requires its own E2E scenario.
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!key) throw new Error('Missing local service role key')
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    const checked = <T,>(result: { data: T; error: { message: string } | null }): T => {
+      if (result.error) throw new Error(result.error.message)
+      return result.data
+    }
+    const existingTemplate = checked(await admin.from('certificate_templates').select('template_id').eq('course_id', COURSE_ID).eq('tenant_id', TENANT_ID).eq('is_active', true).limit(1).maybeSingle())
+    if (!existingTemplate) checked(await admin.from('certificate_templates').insert({ course_id: COURSE_ID, tenant_id: TENANT_ID, template_name: 'E2E certificate', issuer_name: 'Code Academy', min_lesson_completion_pct: 100, min_exam_pass_score: 70, requires_all_exams: true }))
+    const submission = checked(await admin.from('exam_submissions').select('submission_id').eq('exam_id', 2001).eq('student_id', STUDENT_ID).limit(1).maybeSingle())
+      || checked(await admin.from('exam_submissions').insert({ exam_id: 2001, student_id: STUDENT_ID, tenant_id: TENANT_ID, score: 95 }).select('submission_id').single())
+    if (!submission) throw new Error('Missing exam fixture')
+    const score = checked(await admin.from('exam_scores').select('score_id').eq('submission_id', submission.submission_id).limit(1).maybeSingle())
+    if (score) checked(await admin.from('exam_scores').update({ score: 95 }).eq('score_id', score.score_id))
+    else checked(await admin.from('exam_scores').insert({ submission_id: submission.submission_id, student_id: STUDENT_ID, exam_id: 2001, score: 95 }))
+    const lessons = checked(await admin.from('lessons').select('id').eq('course_id', COURSE_ID).eq('status', 'published')) || []
+    for (const lesson of lessons.filter(l => l.id !== LAST_LESSON_ID)) {
+      const done = checked(await admin.from('lesson_completions').select('id').eq('lesson_id', lesson.id).eq('user_id', STUDENT_ID).limit(1).maybeSingle())
+      if (!done) checked(await admin.from('lesson_completions').insert({ lesson_id: lesson.id, user_id: STUDENT_ID }))
+    }
 
     await page.goto(`${BASE_URL}/en/auth/login`)
     await page.fill('input[type="email"]', STUDENT_EMAIL)
@@ -52,7 +78,7 @@ test.describe('Certificate Issuance E2E', () => {
     expect(cert.course_id).toBe(COURSE_ID)
     expect(cert.certificate_id).toBeTruthy()
     expect(cert.verification_code).toBeTruthy()
-    expect(cert.credential_json.credentialSubject.name.trim()).not.toBe('')
+    expect(cert.credential_json.credentialSubject.name).toBe('Alice Student')
     expect(cert.credential_json.credentialSubject.name).not.toContain('@')
 
     // Repeated issuance must return the same certificate.
