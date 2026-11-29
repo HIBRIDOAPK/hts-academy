@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      HTS_WORKERS_BUILD: "true"
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
       NEXT_PUBLIC_APP_NAME: HTS ACADEMY
