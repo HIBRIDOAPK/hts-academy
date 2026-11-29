@@ -295,13 +295,13 @@ function describeField(
     const subs = Object.entries(field.arrayFields ?? {}).map(([k, sub]) => {
       if (sub.type === 'array') return `${k}[]`
       const a = subAi?.(k)
-      return `${k}${describeType(k, sub, a)}${a?.instructions ? ` (${a.instructions})` : ''}`
+      return `${k}${describeType(k, sub, a)}${a?.instructions ? `(${a.instructions})` : ''}`
     })
-    return `${key}[]{${subs.join(',')}}${ai?.instructions ? ` (${ai.instructions})` : ''}`
+    return `${key}[]{${subs.join(',')}}${ai?.instructions ? `(${ai.instructions})` : ''}`
   }
   const required = ai?.required ? '*' : ''
   // Instructions, when present, say more than the label.
-  const hint = ai?.instructions ? ` (${ai.instructions})` : labelHint(key, field.label)
+  const hint = ai?.instructions ? `(${ai.instructions})` : labelHint(key, field.label)
   return `${key}${required}${describeType(key, field, ai)}${hint}`
 }
 
@@ -340,7 +340,7 @@ function buildPromptDoc(
 ): string {
   const lines: string[] = []
   lines.push(
-    'BLOCKS (Type: use. props). a|b = values; # = number; show*/use* = true|false; x[]{..} = list; * = required. Links: /path, #anchor, https:, mailto:, tel:. Images: https. Ids only from business context. Leave *Color props (#hex) empty for school theme unless asked.'
+    'BLOCKS (Type: use. props). a|b = values; # = number; show*/use* = true|false; x[]{..} = list; * = required. Links: /path, #anchor, https:, mailto:, tel:. Images: https. IDs: business context only. *Color (#hex): empty unless requested.'
   )
   // Shared fields, once.
   const sharedDescs: string[] = []
