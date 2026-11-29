@@ -63,7 +63,7 @@ jobs:
       - name: Verify certificate migration and permissions after fresh database rebuild
         run: |
           psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $hts_verify$
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261129081200')
                OR has_table_privilege('authenticated', 'public.certificates', 'UPDATE')
@@ -71,7 +71,7 @@ jobs:
                OR has_column_privilege('authenticated', 'public.certificates', 'credential_json', 'UPDATE')
                OR NOT has_column_privilege('authenticated', 'public.certificates', 'revoked_at', 'UPDATE')
             THEN RAISE EXCEPTION 'Certificate migration or permissions missing'; END IF;
-          END $;
+          END $hts_verify$;
           SQL
       - run: npm run build
       - name: Test actual certificate issuance and verification
