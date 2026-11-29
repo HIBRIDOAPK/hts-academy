@@ -4,109 +4,82 @@ import { TENANT_BASE as BASE_URL } from './utils/constants'
 const STUDENT_EMAIL = 'alice@student.com'
 const STUDENT_PASSWORD = 'password123'
 const COURSE_ID = 2001
-const LAST_LESSON_ID = 2008 // "Modules and Project Structure" - the only uncompleted lesson
+const LAST_LESSON_ID = 2008
+const COURSE_TITLE = 'Python Fundamentals'
+
+function requireLocalFixtures() {
+  // This scenario mutates seeded lesson completion. Never run against production.
+  const db = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://invalid.invalid')
+  const app = new URL(BASE_URL)
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(db.hostname) ||
+      !(app.hostname === 'localhost' || app.hostname === '127.0.0.1' ||
+        app.hostname === 'lvh.me' || app.hostname.endsWith('.lvh.me'))) {
+    throw new Error('Certificate E2E requires the local seeded Supabase and application')
+  }
+}
 
 test.describe('Certificate Issuance E2E', () => {
-  test('student completes last lesson and gets certificate', async ({ page }) => {
-    test.setTimeout(60000)
+  test('eligible student receives a verifiable certificate and PDF', async ({ page, browser }, testInfo) => {
+    test.setTimeout(90_000)
+    requireLocalFixtures()
 
-    // Step 1: Login
     await page.goto(`${BASE_URL}/en/auth/login`)
-    await page.waitForLoadState('networkidle')
     await page.fill('input[type="email"]', STUDENT_EMAIL)
     await page.fill('input[type="password"]', STUDENT_PASSWORD)
     await page.click('button[type="submit"]')
-    await page.waitForURL(/dashboard/, { timeout: 15000 })
-    console.log('✅ Logged in as student')
+    await page.waitForURL(/dashboard/, { timeout: 15_000 })
 
-    // Step 2: Navigate to the last lesson
     await page.goto(`${BASE_URL}/en/dashboard/student/courses/${COURSE_ID}/lessons/${LAST_LESSON_ID}`)
-    await page.waitForLoadState('networkidle')
-    console.log('📖 Navigated to last lesson:', page.url())
-
-    // Verify we're on the lesson page
-    const pageContent = await page.textContent('body')
-    expect(pageContent).toContain('Modules and Project Structure')
-
-    // Step 3: Click "Mark as Complete" button
-    const completeBtn = page.locator('[data-testid="lesson-complete-toggle"]')
-    await expect(completeBtn).toBeVisible({ timeout: 5000 })
-
-    // Check if already completed
-    const btnText = await completeBtn.textContent()
-    if (btnText?.toLowerCase().includes('completed') || btnText?.toLowerCase().includes('done')) {
-      console.log('ℹ️ Lesson already completed, checking for certificate...')
-    } else {
-      console.log('🎯 Clicking "Mark as Complete"...')
-
-      // Listen for certificate toast
-      const toastPromise = page.waitForSelector('text=Certificate Earned', { timeout: 10000 }).catch(() => null)
-
-      await page.evaluate(() => {
-        const btn = document.querySelector('[data-testid="lesson-complete-toggle"]') as HTMLButtonElement
-        if (btn) btn.click()
-      })
-
-      // Wait for completion to process
-      await page.waitForTimeout(3000)
-
-      const toast = await toastPromise
-      if (toast) {
-        console.log('🎉 Certificate Earned toast appeared!')
-      } else {
-        console.log('⚠️ No certificate toast (may have auto-navigated)')
-      }
+    await expect(page.locator('body')).toContainText('Modules and Project Structure')
+    const complete = page.getByTestId('lesson-complete-toggle')
+    await expect(complete).toBeVisible()
+    const text = (await complete.textContent())?.toLowerCase() || ''
+    if (!text.includes('completed') && !text.includes('done')) {
+      await complete.click()
     }
 
-    // Step 4: Verify certificate exists
-    // Navigate to certificates page
+    // An eligible fixture must return the persisted certificate, whether the
+    // completion trigger already issued it or the guarded API issues it now.
+    let certificate: { certificate_id: string; verification_code: string; course_id: number;
+      credential_json: { credentialSubject: { name: string } } } | undefined
+    await expect.poll(async () => {
+      const result = await page.request.post(`${BASE_URL}/api/certificates/generate`, { data: { courseId: COURSE_ID } })
+      if (result.ok()) certificate = (await result.json()).certificate
+      return result.status()
+    }, { timeout: 15_000 }).toBe(200)
+    expect(certificate).toBeDefined()
+    const cert = certificate!
+    expect(cert.course_id).toBe(COURSE_ID)
+    expect(cert.certificate_id).toBeTruthy()
+    expect(cert.verification_code).toBeTruthy()
+    expect(cert.credential_json.credentialSubject.name.trim()).not.toBe('')
+    expect(cert.credential_json.credentialSubject.name).not.toContain('@')
+
+    // Repeated issuance must return the same certificate.
+    const repeat = await page.request.post(`${BASE_URL}/api/certificates/generate`, { data: { courseId: COURSE_ID } })
+    expect(repeat.status()).toBe(200)
+    expect((await repeat.json()).certificate.certificate_id).toBe(cert.certificate_id)
+
     await page.goto(`${BASE_URL}/en/dashboard/student/certificates`)
-    await page.waitForLoadState('networkidle')
-    console.log('📜 Certificates page loaded')
+    await expect(page.locator('body')).toContainText(COURSE_TITLE)
+    await page.screenshot({ path: testInfo.outputPath('certificates-page.png') })
 
-    await page.screenshot({ path: '/tmp/certificates-page.png' })
+    const pdf = await page.request.get(`${BASE_URL}/api/certificates/${cert.certificate_id}?format=pdf`)
+    expect(pdf.status()).toBe(200)
+    expect(pdf.headers()['content-type']).toContain('application/pdf')
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
-    const certsContent = await page.textContent('body')
-    if (certsContent?.includes('Python Fundamentals') || certsContent?.includes('Certificate')) {
-      console.log('✅ Certificate is visible on certificates page')
-    } else {
-      console.log('⚠️ Certificate not found on certificates page')
-      console.log('Page content (first 500):', certsContent?.substring(0, 500))
-    }
-
-    // Step 5: Also check exam result page shows certificate banner
-    await page.goto(`${BASE_URL}/en/dashboard/student/courses/${COURSE_ID}/exams/2001/result`)
-    await page.waitForLoadState('networkidle')
-    console.log('📋 Exam result page loaded')
-
-    await page.screenshot({ path: '/tmp/exam-result-with-cert.png' })
-
-    const resultContent = await page.textContent('body')
-    if (resultContent?.includes('Certificate Earned')) {
-      console.log('✅ Certificate banner shows on exam result page')
-    } else {
-      console.log('⚠️ No certificate banner on exam result page')
-    }
-
-    // Step 6: Find and visit the verification link
-    const verifyLink = page.locator('a[href*="/verify/"]')
-    const verifyCount = await verifyLink.count()
-    if (verifyCount > 0) {
-      const verifyHref = await verifyLink.first().getAttribute('href')
-      console.log('🔗 Verification link found:', verifyHref)
-
-      await verifyLink.first().click()
-      await page.waitForLoadState('networkidle')
-      console.log('📜 Verification page loaded:', page.url())
-
-      await page.screenshot({ path: '/tmp/certificate-verify.png' })
-
-      const verifyContent = await page.textContent('body')
-      if (verifyContent?.includes('Python Fundamentals') || verifyContent?.includes('Code Academy')) {
-        console.log('✅ Certificate verification page shows correct info')
-      }
-    } else {
-      console.log('⚠️ No verification link found')
+    const guest = await browser.newContext()
+    try {
+      const publicPage = await guest.newPage()
+      await publicPage.goto(`${BASE_URL}/en/verify/${encodeURIComponent(cert.verification_code)}`)
+      await expect(publicPage.locator('body')).toContainText(cert.credential_json.credentialSubject.name)
+      await expect(publicPage.locator('body')).toContainText(COURSE_TITLE)
+      await publicPage.screenshot({ path: testInfo.outputPath('certificate-verify.png') })
+      const denied = await guest.request.post(`${BASE_URL}/api/certificates/generate`, { data: { courseId: COURSE_ID } })
+      expect(denied.status()).toBe(401)
+    } finally {
+      await guest.close()
     }
   })
 })
