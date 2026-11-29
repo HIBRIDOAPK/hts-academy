@@ -94,7 +94,6 @@ test.describe('Plan feature gates (#662)', () => {
 
   test('public pricing table no longer sells API access', async ({ page }) => {
     await page.goto(`${BASE}/${LOCALE}/platform-pricing`)
-    await page.waitForLoadState('networkidle')
     // Feature-row labels only: the Enterprise plan description still mentions
     // "API access" in prose, which is fine — it is the comparison row that sold it.
     await expect(page.getByText('API Access', { exact: true })).toHaveCount(0)
