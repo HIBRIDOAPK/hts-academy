@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/hts-certificates-e2e.yml'
       - 'tests/playwright/certificate-issuance.spec.ts'
+      - 'supabase/migrations/**'
+      - 'scripts/ci/hts-security-candidate.sql'
   workflow_dispatch:
 permissions:
   contents: read
