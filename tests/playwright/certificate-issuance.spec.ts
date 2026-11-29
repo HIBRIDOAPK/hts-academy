@@ -135,7 +135,38 @@ test.describe('Certificate Issuance E2E', () => {
       await publicPage.goto(`${BASE_URL}/en/verify/${encodeURIComponent(cert.verification_code)}`)
       await expect(publicPage.getByText('Certificate Expired', { exact: true })).toBeVisible()
 
-      checked(await admin.from('certificates').update({ expires_at: null, revoked_at: new Date().toISOString() }).eq('certificate_id', cert.certificate_id))
+      checked(await admin.from('certificates').update({ expires_at: null }).eq('certificate_id', cert.certificate_id))
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY!
+      const localUser = async (email: string) => {
+        const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+        const login = await client.auth.signInWithPassword({ email, password: 'password123' })
+        if (login.error) throw login.error
+        return { client, id: login.data.user!.id }
+      }
+      const student = await localUser(STUDENT_EMAIL)
+      const owner = await localUser('creator@codeacademy.com')
+      const other = await localUser('owner@e2etest.com')
+      const revoke = (actor: { client: typeof student.client; id: string }) =>
+        actor.client.from('certificates').update({ revoked_at: new Date().toISOString(), revoked_by: actor.id, revoke_reason: 'E2E revocation' }).eq('certificate_id', cert.certificate_id).select('certificate_id')
+      for (const actor of [student, other]) {
+        const result = await revoke(actor)
+        expect(result.error || result.data?.length === 0).toBeTruthy()
+      }
+      // A teacher in the same tenant is not an administrator.
+      checked(await admin.from('tenant_users').update({ role: 'teacher' }).eq('user_id', owner.id).eq('tenant_id', TENANT_ID))
+      try {
+        const result = await revoke(owner)
+        expect(result.error || result.data?.length === 0).toBeTruthy()
+      } finally {
+        checked(await admin.from('tenant_users').update({ role: 'admin' }).eq('user_id', owner.id).eq('tenant_id', TENANT_ID))
+      }
+      const immutable = await owner.client.from('certificates').update({ verification_code: 'invalid-change' }).eq('certificate_id', cert.certificate_id)
+      expect(immutable.error).toBeTruthy()
+      const changed = await revoke(owner)
+      expect(changed.error).toBeNull()
+      expect(changed.data).toHaveLength(1)
+      const cannotUndo = await owner.client.from('certificates').update({ revoked_at: null }).eq('certificate_id', cert.certificate_id).select('certificate_id')
+      expect(cannotUndo.error || cannotUndo.data?.length === 0).toBeTruthy()
       const revoked = await guest.request.get(apiUrl)
       expect(await revoked.json()).toMatchObject({ found: true, valid: false, revoked: true })
       expect((await guest.request.get(viewUrl)).status()).toBe(410)
