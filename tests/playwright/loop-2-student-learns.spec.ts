@@ -316,15 +316,14 @@ async function domClick(page: Page, testIdOrLocator: string | ReturnType<Page['l
 }
 
 async function completeCurrentLesson(page: Page) {
-  const toggle = page.getByTestId('lesson-complete-toggle')
-  // On the production build the app router briefly keeps the outgoing lesson
-  // tree mounted while the next one streams in, so two toggles can exist for
-  // a moment. Wait for exactly one — clicking both would complete and then
-  // un-complete the lesson.
+  // The streaming router can keep the old, hidden lesson tree mounted.
+  // Require exactly one visible completion control; never click the hidden
+  // copy or arbitrarily pick the first of two visible controls.
+  const toggle = page.getByTestId('lesson-complete-toggle').filter({ visible: true })
   await expect(toggle).toHaveCount(1, { timeout: 30_000 })
   await expect(toggle).toBeVisible({ timeout: 30_000 })
   await expect(toggle).toBeEnabled({ timeout: 30_000 })
-  await domClick(page, 'lesson-complete-toggle')
+  await toggle.evaluate((el) => (el as HTMLElement).click())
 }
 
 async function logoutViaMenu(page: Page) {
