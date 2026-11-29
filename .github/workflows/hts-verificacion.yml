@@ -1,7 +1,7 @@
 name: HTS comprobación aislada
 on:
   push:
-    branches: [hts-integracion, hts-verificacion-aislada, hts-cierre-seguro, hts-pruebas-certificados]
+    branches: [hts-continuidad-chatgpt, hts-integracion, hts-verificacion-aislada, hts-cierre-seguro, hts-pruebas-certificados]
   workflow_dispatch:
 permissions:
   contents: read
