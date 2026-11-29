@@ -175,7 +175,7 @@ export async function GET(
                 course_name: (certificate.course as any)?.title,
                 badge_image_url: certificate.badge_image_url,
                 issuer: {
-                    name: certificate.credential_json?.issuer?.name || certificate.certificate_templates?.issuer_name || 'HTS Academy',
+                    name: certificate.credential_json?.issuer?.name || (Array.isArray(certificate.certificate_templates) ? certificate.certificate_templates[0]?.issuer_name : (certificate.certificate_templates as { issuer_name?: string } | null)?.issuer_name) || 'HTS Academy',
                     url: process.env.NEXT_PUBLIC_APP_URL,
                 },
             },
