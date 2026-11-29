@@ -1,5 +1,7 @@
 import { test, expect } from './utils/test'
 import { createClient } from '@supabase/supabase-js'
+import { writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import { TENANT_BASE as BASE_URL } from './utils/constants'
 
 const STUDENT_EMAIL = 'alice@student.com'
@@ -93,7 +95,16 @@ test.describe('Certificate Issuance E2E', () => {
     const pdf = await page.request.get(`${BASE_URL}/api/certificates/${cert.certificate_id}?format=pdf`)
     expect(pdf.status()).toBe(200)
     expect(pdf.headers()['content-type']).toContain('application/pdf')
-    expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
+    const pdfBytes = await pdf.body()
+    expect(pdfBytes.subarray(0, 5).toString()).toBe('%PDF-')
+    const pdfPath = testInfo.outputPath('certificate.pdf')
+    await writeFile(pdfPath, pdfBytes)
+    // Read the physical QR from the rendered PDF; do not merely inspect an image marker.
+    const pngPrefix = testInfo.outputPath('certificate-render')
+    execFileSync('pdftoppm', ['-f', '1', '-l', '1', '-r', '250', '-png', '-singlefile', pdfPath, pngPrefix])
+    const qr = execFileSync('zbarimg', ['--quiet', '--raw', `${pngPrefix}.png`], { encoding: 'utf8' }).trim()
+    const expectedOrigin = (process.env.NEXT_PUBLIC_APP_URL || BASE_URL).replace(/\/$/, '')
+    expect(qr).toBe(`${expectedOrigin}/verify/${encodeURIComponent(cert.verification_code)}`)
 
     const guest = await browser.newContext()
     try {
@@ -104,6 +115,33 @@ test.describe('Certificate Issuance E2E', () => {
       await publicPage.screenshot({ path: testInfo.outputPath('certificate-verify.png') })
       const denied = await guest.request.post(`${BASE_URL}/api/certificates/generate`, { data: { courseId: COURSE_ID } })
       expect(denied.status()).toBe(401)
+      const apiUrl = `${BASE_URL}/api/certificates/verify/${encodeURIComponent(cert.verification_code)}`
+      const viewUrl = `${BASE_URL}/api/certificates/view/${encodeURIComponent(cert.verification_code)}`
+      const valid = await guest.request.get(apiUrl)
+      expect(valid.status()).toBe(200)
+      expect(await valid.json()).toMatchObject({ found: true, valid: true, certificate: { user_name: 'Alice Student' } })
+      expect((await guest.request.get(viewUrl)).status()).toBe(200)
+      const invalid = await guest.request.get(`${BASE_URL}/api/certificates/verify/INVALID-HTS-NOT-FOUND`)
+      expect(invalid.status()).toBe(404)
+      await publicPage.goto(qr)
+      await expect(publicPage.locator('body')).toContainText('Alice Student')
+
+      // Exercise actual state changes only in the disposable database.
+      checked(await admin.from('certificates').update({ expires_at: '2000-01-01T00:00:00Z' }).eq('certificate_id', cert.certificate_id))
+      const expired = await guest.request.get(apiUrl)
+      expect(await expired.json()).toMatchObject({ found: true, valid: false, expired: true })
+      expect((await guest.request.get(viewUrl)).status()).toBe(410)
+      expect((await page.request.get(`${BASE_URL}/api/certificates/${cert.certificate_id}?format=pdf`)).status()).toBe(410)
+      await publicPage.goto(`${BASE_URL}/en/verify/${encodeURIComponent(cert.verification_code)}`)
+      await expect(publicPage.getByText('Certificate Expired', { exact: true })).toBeVisible()
+
+      checked(await admin.from('certificates').update({ expires_at: null, revoked_at: new Date().toISOString() }).eq('certificate_id', cert.certificate_id))
+      const revoked = await guest.request.get(apiUrl)
+      expect(await revoked.json()).toMatchObject({ found: true, valid: false, revoked: true })
+      expect((await guest.request.get(viewUrl)).status()).toBe(410)
+      expect((await page.request.get(`${BASE_URL}/api/certificates/${cert.certificate_id}?format=pdf`)).status()).toBe(410)
+      await publicPage.goto(`${BASE_URL}/en/verify/${encodeURIComponent(cert.verification_code)}`)
+      await expect(publicPage.getByText('Certificate Revoked', { exact: true })).toBeVisible()
     } finally {
       await guest.close()
     }
