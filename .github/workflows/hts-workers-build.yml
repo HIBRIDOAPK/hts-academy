@@ -61,3 +61,18 @@ jobs:
           EOF
       - name: Compilar Worker sin publicar ni usar credenciales
         run: npm run build:vinext
+      - name: Verificar tamaño y respuesta del Worker local
+        run: |
+          bundle=.cloudflare/output/v1/workers/default/bundle
+          test -d "$bundle"
+          bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Worker bundle: $bytes bytes without source maps"
+          test "$bytes" -le 67108864
+          npm run start:vinext -- --host 127.0.0.1 --port 8787 --strictPort > worker-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8787/robots.txt > robots.txt; then
+            cat worker-preview.log
+            exit 1
+          fi
+          grep -Fx 'User-agent: *' robots.txt
