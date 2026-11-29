@@ -1,0 +1,50 @@
+name: HTS comprobación aislada
+on:
+  push:
+    branches: [hts-verificacion-aislada]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-comprobacion-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar dependencias de pruebas compartidas MCP
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mcp-server
+      - name: Comprobar tipos
+        id: tipos
+        continue-on-error: true
+        run: npm run typecheck
+      - name: Pruebas unitarias
+        id: unitarias
+        continue-on-error: true
+        run: npm run test:unit
+      - name: Compilar aplicación
+        id: compilacion
+        continue-on-error: true
+        run: npm run build
+      - name: Resumen
+        if: always()
+        env:
+          TIPOS: ${{ steps.tipos.outcome }}
+          UNITARIAS: ${{ steps.unitarias.outcome }}
+          COMPILACION: ${{ steps.compilacion.outcome }}
+        run: |
+          printf 'Tipos: %s\nUnitarias: %s\nCompilación: %s\n' "$TIPOS" "$UNITARIAS" "$COMPILACION"
+          if [ "$TIPOS" != success ] || [ "$UNITARIAS" != success ] || [ "$COMPILACION" != success ]; then exit 1; fi
