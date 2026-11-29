@@ -16,5 +16,7 @@ jobs:
           cache: npm
       - name: Instalar dependencias del proyecto
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar vinext para la comprobación
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext
       - name: Revisar compatibilidad con vinext
-        run: npx --yes --package=vinext --package=vite vinext check
+        run: npx --no-install vinext check
