@@ -9,6 +9,7 @@ import { BANNED_MESSAGE } from '@/lib/tenant/join-school'
 import { joinGroupsOfLink } from '@/lib/challenges/groups'
 import { materializeChallengeAttempt } from '@/lib/challenges/materialize'
 import { notifyChallengeBeaten } from '@/lib/challenges/beaten'
+import { assertSalesOpen } from '@/lib/billing/sales-gate'
 import {
   claimChallengeAttempt,
   findNextExercise,
@@ -108,6 +109,11 @@ export async function claimChallenge(linkToken: string): Promise<ClaimChallengeO
 
   // Free course: grant as the signed-in user via the RPC (it requires
   // auth.uid() = _user_id and an active membership, and re-checks price).
+  try {
+    await assertSalesOpen(tenantId, { kind: 'free_enrollment', userId: user.id, courseId: claim.courseId })
+  } catch {
+    return { ...base, accessGranted: false, nextExerciseId: null, requiresPurchase: false }
+  }
   const { error } = await supabase.rpc('grant_free_entitlement', {
     _user_id: user.id,
     _course_id: claim.courseId,
