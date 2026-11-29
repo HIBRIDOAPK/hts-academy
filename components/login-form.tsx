@@ -31,9 +31,10 @@ import { toAuthFailureCode } from '@/lib/analytics/auth-failure-codes'
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
   tenantId?: string
+  allowSignup?: boolean
 }
 
-export function LoginForm({ className, tenantId, ...props }: LoginFormProps) {
+export function LoginForm({ className, tenantId, allowSignup = true, ...props }: LoginFormProps) {
   const t = useTranslations('auth.login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -249,16 +250,18 @@ export function LoginForm({ className, tenantId, ...props }: LoginFormProps) {
               </>
               )}
             </div>
-            <div className="mt-4 text-center text-sm">
-              {t('noAccount')}{' '}
-              <Link
-                href={nextPath ? `/auth/sign-up?next=${encodeURIComponent(nextPath)}` : '/auth/sign-up'}
-                data-testid="login-signup-link"
-                className="underline underline-offset-4"
-              >
-                {t('signup')}
-              </Link>
-            </div>
+            {allowSignup && (
+              <div className="mt-4 text-center text-sm">
+                {t('noAccount')}{' '}
+                <Link
+                  href={nextPath ? `/auth/sign-up?next=${encodeURIComponent(nextPath)}` : '/auth/sign-up'}
+                  data-testid="login-signup-link"
+                  className="underline underline-offset-4"
+                >
+                  {t('signup')}
+                </Link>
+              </div>
+            )}
           </form>
         </CardContent>
       </Card>
