@@ -1,8 +1,8 @@
 name: HTS prueba de compilación Workers
 on:
   push:
-    branches: [hts-verificacion-aislada]
-    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'package.json', 'package-lock.json', 'lib/certificates/**']
+    branches: [hts-verificacion-aislada, hts-cierre-seguro]
+    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
   workflow_dispatch:
 permissions:
   contents: read
