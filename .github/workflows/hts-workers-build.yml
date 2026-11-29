@@ -1,8 +1,8 @@
 name: HTS compatibilidad Cloudflare para vista previa
 on:
   push:
-    branches: [hts-preparacion-lanzamiento, hts-integracion, hts-continuidad-chatgpt]
-    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'scripts/prepare-hts-worker.mjs', 'lib/tenant/cookie-domain.ts', 'proxy.ts', 'app/**/auth/**', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
+    branches: [hts-preparacion-lanzamiento, hts-integracion, hts-continuidad-chatgpt, hts-alta-privada]
+    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'scripts/prepare-hts-worker.mjs', 'lib/tenant/cookie-domain.ts', 'proxy.ts', 'app/**/auth/**', 'app/**/create-school/**', 'lib/tenant/join-school.ts', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,6 +72,24 @@ jobs:
           # Follow the redirect and confirm the actual login form is rendered.
           curl --fail --silent --show-error --max-time 20 -L --max-redirs 3 http://127.0.0.1:8787/es/auth/sign-up > worker-signup-final.html
           grep -qi 'type="password"' worker-signup-final.html
+          status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-create-school-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/create-school)
+          echo "Create school HTTP: $status"
+          test "$status" = 307
+          grep -Ei '^location: (http://127\.0\.0\.1:8787)?/es/auth/login[[:space:]]*
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-workers-diagnostics
+          path: |
+            worker-preview.log
+            worker-login.html
+            worker-signup-headers.txt
+            worker-create-school-headers.txt
+            worker-signup-final.html
+            robots.txt
+          if-no-files-found: ignore
+          retention-days: 7
+ worker-create-school-headers.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
