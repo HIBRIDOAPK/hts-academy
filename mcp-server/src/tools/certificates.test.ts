@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { LmsSession } from "../session.js";
 import {
   certificateStatus,
+  registerCertificateTools,
   describeEligibility,
   originForHost,
   verifyUrlFor,
@@ -116,5 +118,66 @@ describe("describeEligibility", () => {
 
   it("degrades gracefully on a null result", () => {
     expect(describeEligibility(null)).toContain("could not be determined");
+  });
+});
+
+
+describe("certificate administrative response", () => {
+  type Result = { isError?: boolean; content?: { text?: string }[] };
+  type Handler = (input: { certificate_id: string; reason: string }, ctx: unknown) => Promise<Result>;
+  let handler: Handler;
+  registerCertificateTools({
+    tool: (def: { name: string }, cb: Handler) => {
+      if (def.name === "lms_revoke_certificate") handler = cb;
+    },
+  } as never);
+
+  const certId = "11111111-1111-4111-8111-111111111111";
+  const tenantId = "22222222-2222-4222-8222-222222222222";
+  const input = { certificate_id: certId, reason: "Test audit reason" };
+  function fixture(isAdmin: boolean, applied: boolean) {
+    const row = { certificate_id: certId, course_id: null, tenant_id: tenantId, user_id: null, revoked_at: null };
+    const read = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(async () => ({ data: row, error: null })) };
+    read.select.mockReturnValue(read);
+    read.eq.mockReturnValue(read);
+    const write = {
+      update: vi.fn(), eq: vi.fn(), is: vi.fn(), select: vi.fn(),
+      maybeSingle: vi.fn(async () => ({ data: applied ? { certificate_id: certId, revoked_at: "2026-11-29T12:00:00Z" } : null, error: null })),
+    };
+    write.update.mockReturnValue(write);
+    write.eq.mockReturnValue(write);
+    write.is.mockReturnValue(write);
+    write.select.mockReturnValue(write);
+    const from = vi.fn().mockReturnValueOnce(read).mockReturnValueOnce(write);
+    const spy = vi.spyOn(LmsSession, "fromContext").mockReturnValue({
+      isAdmin: () => isAdmin, getClient: () => ({ from }),
+      getTenantId: () => tenantId, getUserId: () => "33333333-3333-4333-8333-333333333333",
+    } as unknown as LmsSession);
+    return { from, write, spy };
+  }
+
+  it("requires an administrator before accessing records", async () => {
+    const f = fixture(false, false);
+    try {
+      expect((await handler(input, {})).isError).toBe(true);
+      expect(f.from).not.toHaveBeenCalled();
+    } finally { f.spy.mockRestore(); }
+  });
+
+  it("does not report a successful update when no record was changed", async () => {
+    const f = fixture(true, false);
+    try {
+      expect((await handler(input, {})).isError).toBe(true);
+      expect(f.write.is).toHaveBeenCalledWith("revoked_at", null);
+    } finally { f.spy.mockRestore(); }
+  });
+
+  it("confirms a recorded update for the administrator", async () => {
+    const f = fixture(true, true);
+    try {
+      expect((await handler(input, {})).isError).not.toBe(true);
+      expect(f.write.eq).toHaveBeenCalledWith("tenant_id", tenantId);
+      expect(f.write.select).toHaveBeenCalledWith("certificate_id, revoked_at");
+    } finally { f.spy.mockRestore(); }
   });
 });
