@@ -372,7 +372,7 @@ test.describe('Manual (offline) — a request an admin confirms becomes a sale a
     await page.goto(`${QA_BASE}/${LOCALE}/checkout/manual?productId=${freeProductId}`, {
       waitUntil: 'domcontentloaded',
     })
-    await expect(page).toHaveURL(new RegExp(`/products/${freeProductId}(\\?|$)`), { timeout: 60_000 })
+    await expect(page).toHaveURL(new RegExp(`/products/${freeProductId}(?:-[a-z0-9-]+)?(?:[?#]|$)`), { timeout: 60_000 })
     await expect(page.getByTestId('payment-request-submit')).toHaveCount(0)
     expect(await findRequest(admin, freeProductId)).toBeNull()
   })
