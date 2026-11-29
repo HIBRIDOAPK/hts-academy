@@ -2,7 +2,7 @@ name: HTS prueba de compilación Workers
 on:
   push:
     branches: [hts-verificacion-aislada]
-    paths: ['.github/workflows/hts-workers-build.yml']
+    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts']
   workflow_dispatch:
 permissions:
   contents: read
