@@ -23,8 +23,29 @@ jobs:
       - name: Instalar dependencias sin scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Instalar herramienta de diagnóstico
-        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext@1.4.7
       - name: Inicializar configuración temporal de compilación
         run: npx --no-install vinext init --platform=cloudflare --name hts-academy-test --cdn-cache=none --data-cache=none --image-optimization=none
+      - name: Resolver RPC WebSockets con la implementación web en Workers
+        run: |
+          mv vite.config.ts vite.generated.ts
+          cat > vite.config.ts <<'EOF'
+          import { createRequire } from "node:module";
+          import { dirname, join } from "node:path";
+          import { defineConfig, mergeConfig, type UserConfigFn } from "vite";
+          import generatedConfig from "./vite.generated";
+
+          const require = createRequire(import.meta.url);
+          const rpcWebSockets = join(dirname(require.resolve("rpc-websockets")), "index.browser.mjs");
+
+          export default defineConfig(async (env) => {
+            const base = typeof generatedConfig === "function"
+              ? await (generatedConfig as UserConfigFn)(env)
+              : await generatedConfig;
+            return mergeConfig(base, {
+              resolve: { alias: [{ find: /^rpc-websockets$/, replacement: rpcWebSockets }] },
+            });
+          });
+          EOF
       - name: Compilar Worker sin publicar ni usar credenciales
         run: npm run build:vinext
