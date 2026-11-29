@@ -364,9 +364,6 @@ export async function runExamAiGrader(args: {
   metadata: Record<string, string>
 }): Promise<ExamGradingOutput> {
   const { tenantId, feature, provider, modelId } = args.metadata
-  if (!tenantId || !feature || !provider || !modelId) {
-    throw new Error('Missing required exam grading telemetry metadata')
-  }
   const result = await propagateAttributes(
     { metadata: { ...args.metadata, tenantId, feature, provider, modelId } },
     () => generateText({
