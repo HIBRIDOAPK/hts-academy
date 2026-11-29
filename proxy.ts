@@ -177,7 +177,9 @@ export default async function proxy(request: NextRequest) {
     const parts = pathname.split('/').filter(Boolean)
     const hasLocale = locales.includes(parts[0] as (typeof locales)[number])
     const route = hasLocale ? parts.slice(1) : parts
-    if (route.length === 2 && route[0] === 'auth' && route[1] === 'sign-up') {
+    const isSignup = route.length === 2 && route[0] === 'auth' && route[1] === 'sign-up'
+    const isCreateSchool = route.length === 1 && route[0] === 'create-school'
+    if (isSignup || isCreateSchool) {
       const locale = hasLocale ? parts[0] : defaultLocale
       return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/auth/login`), 307)
     }
