@@ -6,10 +6,15 @@ on:
       - '.github/workflows/hts-certificates-e2e.yml'
       - 'tests/playwright/certificate-issuance.spec.ts'
       - 'supabase/migrations/**'
-      - 'scripts/ci/hts-security-candidate.sql'
+      - 'scripts/ci/hts-certificate-permissions.sql'
+      - 'app/api/certificates/**'
+      - 'app/[locale]/verify/**'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: hts-certificates-e2e-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   certificate:
     runs-on: ubuntu-latest
@@ -54,7 +59,9 @@ jobs:
           test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
       - run: npx playwright install --with-deps chromium
       - name: Install PDF rasterizer and QR decoder
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils zbar-tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils zbar-tools postgresql-client
+      - name: Validate candidate certificate permissions on local database only
+        run: psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/ci/hts-certificate-permissions.sql
       - run: npm run build
       - name: Test actual certificate issuance and verification
         run: npx playwright test tests/playwright/certificate-issuance.spec.ts --project=desktop-chromium --retries=0
