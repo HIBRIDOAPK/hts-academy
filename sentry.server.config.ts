@@ -22,7 +22,7 @@ Sentry.init({
 
   // Enable sending user PII (Personally Identifiable Information)
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
-  sendDefaultPii: true,
+  sendDefaultPii: false,
 
   // Skip Sentry's OTEL setup — we register our own NodeTracerProvider
   // with LangfuseSpanProcessor for AI observability.
