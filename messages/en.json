@@ -8973,7 +8973,9 @@
   },
   "verification": {
     "verifiedCredential": "Verified Credential",
+    "expired": "Expired",
     "certificateRevoked": "Certificate Revoked",
+    "certificateExpired": "Certificate Expired",
     "completed": "completed",
     "issuingOrganization": "Issuing Organization",
     "credential": "Credential",
