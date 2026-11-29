@@ -9451,6 +9451,8 @@
     "enrollFree": "Inscribirme gratis"
   },
   "joinSchool": {
+    "privateTitle": "Acceso por invitación",
+    "privateBody": "Contacta al administrador de HTS Academy para solicitar acceso.",
     "notFoundTitle": "Escuela no encontrada",
     "notFoundDescription": "La escuela a la que intentas unirte no existe o ya no está disponible.",
     "returnHome": "Volver al inicio",
