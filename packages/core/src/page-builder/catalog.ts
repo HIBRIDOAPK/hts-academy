@@ -340,7 +340,7 @@ function buildPromptDoc(
 ): string {
   const lines: string[] = []
   lines.push(
-    'BLOCKS (Type: use. props). a|b = values, # = number, show*/use* = true|false, x[]{..} = item list, * = set it. Links: /path, #anchor, https:, mailto:, tel:. Images: https. Ids only from the business context. Most blocks also take *Color props (#hex): leave them empty (school theme) unless asked.'
+    'BLOCKS (Type: use. props). a|b = values; # = number; show*/use* = true|false; x[]{..} = list; * = required. Links: /path, #anchor, https:, mailto:, tel:. Images: https. Ids only from business context. Leave *Color props (#hex) empty for school theme unless asked.'
   )
   // Shared fields, once.
   const sharedDescs: string[] = []
@@ -351,7 +351,7 @@ function buildPromptDoc(
     sharedDescs.push(describeField(key, owner.fields[key], manifest.shared.fields?.[key]))
   }
   if (sharedDescs.length) {
-    lines.push(`Shared fields (blocks marked +s): ${manifest.shared.instructions} ${sharedDescs.join('; ')}`)
+    lines.push(`Shared fields (blocks marked +s): ${manifest.shared.instructions} ${sharedDescs.join(';')}`)
   }
   for (const type of allowed) {
     const entry = manifest.components[type]
@@ -367,7 +367,7 @@ function buildPromptDoc(
       own.push(describeField(key, field, entry.ai?.fields?.[key], (k) => entry.ai?.fields?.[`${key}.${k}`]))
     }
     const instr = entry.ai?.instructions?.trim() || `The ${type} block.`
-    lines.push(`${type}: ${instr} ${own.join(', ')}${hasShared ? ' +s' : ''}`.trimEnd())
+    lines.push(`${type}: ${instr} ${own.join(',')}${hasShared ? ' +s' : ''}`.trimEnd())
   }
   return lines.join('\n')
 }
