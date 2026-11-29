@@ -310,12 +310,13 @@ describe('muted helper text (#773)', () => {
 
 describe('Kódigo dark default wiring (app/[locale]/layout.tsx)', () => {
   it('passes the plan-resolved theme through defaultThemeFor and never forces a theme', () => {
-    expect(layoutSource).toContain('const defaultTheme = defaultThemeFor(tenantInfo?.theme);')
+    expect(layoutSource).toContain('const theme = preview ? HTS_PREVIEW_BRAND.theme : tenantInfo?.theme;')
+    expect(layoutSource).toContain("const defaultTheme = preview ? 'light' : defaultThemeFor(theme);")
     expect(layoutSource).toContain('defaultTheme={defaultTheme}')
     expect(layoutSource).not.toMatch(/\bforcedTheme\s*=/)
     // tenantInfo.theme is the stored kit resolved against custom_branding (#763).
-    expect(layoutSource).toContain('theme: resolveSchoolTheme(')
-    expect(layoutSource).toMatch(/theme: resolveSchoolTheme\([^)]*\{ customBranding \}\)/)
+    expect(layoutSource).toContain('theme: preview ? HTS_PREVIEW_BRAND.theme : resolveSchoolTheme(')
+    expect(layoutSource).toMatch(/theme: preview \? HTS_PREVIEW_BRAND\.theme : resolveSchoolTheme\([^)]*\{ customBranding \}\)/)
   })
 })
 
