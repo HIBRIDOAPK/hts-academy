@@ -534,7 +534,15 @@ test.describe('Manual (offline) — a request an admin confirms becomes a sale a
       // the list, so there is never a form through which this sale could be
       // touched from outside the school that made it.
       await expect(page).toHaveURL(/\/dashboard\/admin\/payment-requests\/?$/, { timeout: 60_000 })
-      await expect(page.getByText(String(requestId))).toHaveCount(0)
+      // The table renders IDs as #<id>; a bare digit can match unrelated counters.
+      await expect(page.getByTestId('payment-requests-page')).toBeVisible()
+      await expect(page.getByText(`#${requestId}`, { exact: true })).toHaveCount(0)
+      // Also check the exact sale product and the sensitive instructions never appear.
+      const sale = await readRequest(admin, requestId)
+      const { data: product, error: productError } = await admin.from('products').select('name').eq('product_id', sale.product_id).single()
+      if (productError || !product) throw new Error('Could not read the synthetic sale product')
+      await expect(page.getByText(product.name, { exact: true })).toHaveCount(0)
+      await expect(page.getByText(INSTRUCTIONS, { exact: true })).toHaveCount(0)
 
       // And nothing moved.
       expect((await readRequest(admin, requestId)).status).toBe('completed')
