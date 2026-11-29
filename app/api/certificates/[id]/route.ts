@@ -62,12 +62,16 @@ export async function GET(
       }
     }
 
+    if (certificate.revoked_at || (certificate.expires_at && new Date(certificate.expires_at).getTime() <= Date.now())) {
+      return new NextResponse('Certificate is no longer valid', { status: 410, headers: { 'Cache-Control': 'no-store' } })
+    }
+
     // Extract certificate data
     const studentName = certificate.credential_json?.credentialSubject?.name || 'Student'
     const courseTitle = certificate.courses?.title || certificate.credential_json?.credentialSubject?.achievement?.name || 'Course'
     const issuerName = certificate.certificate_templates?.issuer_name || certificate.credential_json?.issuer?.name || 'LMS Platform'
     const score = certificate.completion_data?.averageExamScore || undefined
-    const verificationUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://app.example.com'}/verify/${certificate.verification_code}`
+    const verificationUrl = `${(process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, '')}/verify/${encodeURIComponent(certificate.verification_code)}`
 
     // PDF download
     if (format === 'pdf') {
@@ -95,6 +99,7 @@ export async function GET(
       return new NextResponse(pdfBuffer as unknown as BodyInit, {
         headers: {
           'Content-Type': 'application/pdf',
+          'Cache-Control': 'private, no-store',
           'Content-Disposition': `attachment; filename="certificate-${safeName}.pdf"`,
         },
       })
@@ -124,7 +129,7 @@ export async function GET(
       .eq('certificate_id', id)
 
     return new NextResponse(html, {
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' },
     })
   } catch (error) {
     console.error('Certificate view error:', error)
