@@ -295,13 +295,13 @@ function describeField(
     const subs = Object.entries(field.arrayFields ?? {}).map(([k, sub]) => {
       if (sub.type === 'array') return `${k}[]`
       const a = subAi?.(k)
-      return `${k}${describeType(k, sub, a)}${a?.instructions ? `(${a.instructions})` : ''}`
+      return `${k}${describeType(k, sub, a)}${a?.instructions ? ` (${a.instructions})` : ''}`
     })
-    return `${key}[]{${subs.join(',')}}${ai?.instructions ? `(${ai.instructions})` : ''}`
+    return `${key}[]{${subs.join(',')}}${ai?.instructions ? ` (${ai.instructions})` : ''}`
   }
   const required = ai?.required ? '*' : ''
   // Instructions, when present, say more than the label.
-  const hint = ai?.instructions ? `(${ai.instructions})` : labelHint(key, field.label)
+  const hint = ai?.instructions ? ` (${ai.instructions})` : labelHint(key, field.label)
   return `${key}${required}${describeType(key, field, ai)}${hint}`
 }
 
@@ -351,7 +351,7 @@ function buildPromptDoc(
     sharedDescs.push(describeField(key, owner.fields[key], manifest.shared.fields?.[key]))
   }
   if (sharedDescs.length) {
-    lines.push(`Shared fields (blocks marked +s): ${manifest.shared.instructions} ${sharedDescs.join(';')}`)
+    lines.push(`Shared fields (blocks marked +s): ${manifest.shared.instructions} ${sharedDescs.join('; ')}`)
   }
   for (const type of allowed) {
     const entry = manifest.components[type]
