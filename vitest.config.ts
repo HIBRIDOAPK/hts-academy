@@ -15,6 +15,9 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Bundle the shared widget dependency so React resolves through the same
+    // deduped instance as react-dom when the sibling MCP package is installed.
+    server: { deps: { inline: ['mcp-use'] } },
     include: ['tests/unit/**/*.test.ts'],
     globals: false,
   },
