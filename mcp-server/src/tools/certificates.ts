@@ -933,7 +933,7 @@ export function registerCertificateTools(server: LmsServer) {
           .string()
           .min(3)
           .max(500)
-          .describe("Why it is being revoked — shown on the public verification page"),
+          .describe("Internal reason for revocation (administrator audit record)"),
       }),
       annotations: {
         readOnlyHint: false,
@@ -951,6 +951,7 @@ export function registerCertificateTools(server: LmsServer) {
       }
 
       try {
+        if (!session.isAdmin()) return errorResult("Only an administrator can revoke certificates.");
         const supabase = session.getClient();
 
         const { data: cert, error: loadError } = await supabase
@@ -973,7 +974,7 @@ export function registerCertificateTools(server: LmsServer) {
         if (cert.course_id) await session.verifyCourseOwnership(cert.course_id as number);
 
         const revokedAt = new Date().toISOString();
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
           .from("certificates")
           .update({
             revoked_at: revokedAt,
@@ -982,16 +983,20 @@ export function registerCertificateTools(server: LmsServer) {
             updated_at: revokedAt,
           })
           .eq("certificate_id", input.certificate_id)
-          .eq("tenant_id", session.getTenantId());
+          .eq("tenant_id", session.getTenantId())
+          .is("revoked_at", null)
+          .select("certificate_id, revoked_at")
+          .maybeSingle();
 
         if (error) return errorResult(`Revoking certificate: ${error.message}`);
+        if (!updated?.revoked_at) return errorResult("Revocation was not applied. Refresh the certificate and check authorization.");
 
         return ok(
           {
             certificate_id: input.certificate_id,
             course_id: cert.course_id ?? null,
             student_id: cert.user_id ?? null,
-            revoked_at: revokedAt,
+            revoked_at: updated.revoked_at,
             reason: input.reason,
           },
           `Certificate ${input.certificate_id} revoked: ${input.reason}`
