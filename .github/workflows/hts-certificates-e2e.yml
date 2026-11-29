@@ -60,8 +60,19 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Install PDF rasterizer and QR decoder
         run: sudo apt-get update && sudo apt-get install -y poppler-utils zbar-tools postgresql-client
-      - name: Validate candidate certificate permissions on local database only
-        run: psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/ci/hts-certificate-permissions.sql
+      - name: Verify certificate migration and permissions after fresh database rebuild
+        run: |
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261129081200')
+               OR has_table_privilege('authenticated', 'public.certificates', 'UPDATE')
+               OR has_column_privilege('authenticated', 'public.certificates', 'verification_code', 'UPDATE')
+               OR has_column_privilege('authenticated', 'public.certificates', 'credential_json', 'UPDATE')
+               OR NOT has_column_privilege('authenticated', 'public.certificates', 'revoked_at', 'UPDATE')
+            THEN RAISE EXCEPTION 'Certificate migration or permissions missing'; END IF;
+          END $;
+          SQL
       - run: npm run build
       - name: Test actual certificate issuance and verification
         run: npx playwright test tests/playwright/certificate-issuance.spec.ts --project=desktop-chromium --retries=0
