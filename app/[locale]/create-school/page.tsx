@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { buildPageMetadata } from '@/lib/seo'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { detectCountry } from '@/lib/countries'
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -17,6 +18,7 @@ export default async function CreateSchoolPage({
 }: {
   searchParams: Promise<{ plan?: string; interval?: string }>
 }) {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') redirect('/auth/login')
   const user = await getSessionUser()
   const { plan, interval } = await searchParams
   // Pre-selects the country picker from the edge geo header or Accept-Language
