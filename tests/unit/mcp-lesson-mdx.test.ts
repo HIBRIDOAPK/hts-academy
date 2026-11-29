@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -11,6 +11,11 @@ import {
 } from '@/mcp-server/views/shared/lesson/mdx'
 import { LessonBody } from '@/mcp-server/views/shared/lesson'
 import { inlineCodeBlockBodies as inlineCodeBlockBodiesApp } from '@/lib/lesson/mdx-source'
+
+// Lesson rendering is tested outside an MCP host; supply its locale explicitly.
+vi.mock('@/mcp-server/views/shared/i18n', () => ({
+  useStrings: (table: { en: unknown }) => table.en,
+}))
 
 /**
  * The MCP lesson widgets render `lessons.content` — an MDX source string — with
