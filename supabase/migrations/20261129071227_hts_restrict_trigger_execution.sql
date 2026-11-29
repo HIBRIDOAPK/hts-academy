@@ -15,7 +15,6 @@ REVOKE EXECUTE ON FUNCTION
   public.on_exam_score_row_certificate_trigger(),
   public.on_exam_scored_certificate_trigger(),
   public.on_lesson_completed_trigger(),
-  public.rls_auto_enable(),
   public.set_transaction_split_snapshot(),
   public.snapshot_exam_version(),
   public.snapshot_exercise_version(),
@@ -59,6 +58,16 @@ REVOKE EXECUTE ON FUNCTION
   public.update_community_post_comment_count(),
   public.update_community_post_reaction_count()
 FROM PUBLIC, anon, authenticated;
+
+-- Hosted Supabase may install this platform event trigger independently of
+-- application migrations. Fresh local stacks need not contain it.
+DO $hts$
+BEGIN
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+  END IF;
+END;
+$hts$;
 
 -- This RPC is used by authenticated students and server-side callers.
 REVOKE EXECUTE ON FUNCTION public.increment_ai_chat_usage(uuid, uuid) FROM PUBLIC, anon;
