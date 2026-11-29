@@ -1,0 +1,32 @@
+name: HTS comprobación del servidor MCP
+on:
+  push:
+    branches: [hts-validacion-roles]
+    paths:
+      - '.github/workflows/hts-mcp-check.yml'
+      - 'mcp-server/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp-server/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mcp-server
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: mcp-server
+      - name: Run MCP unit tests
+        run: npm test
+        working-directory: mcp-server
