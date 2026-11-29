@@ -5,9 +5,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 // Rate limiting (simple in-memory implementation)
 const verificationAttempts = new Map<string, number[]>();
@@ -53,25 +54,26 @@ export async function GET(
         const { code } = await params;
 
         // Create Supabase client (no auth required for public verification)
-        const supabase = await createClient();
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(code)) {
+            return NextResponse.json({ found: false, error: 'Certificate not found' }, { status: 404 });
+        }
+        // Server-only, exact-code lookup. Never grant public SELECT on certificates.
+        const supabase = createAdminClient();
 
         // Fetch certificate by verification code
         const { data: certificate, error } = await supabase
             .from('certificates')
             .select(`
         certificate_id,
-        user_id,
-        course_id,
         verification_code,
         credential_json,
         issued_at,
         expires_at,
         revoked_at,
-        revoke_reason,
         badge_image_url,
-        completion_data,
-        course:courses(title, description),
-        user:profiles(full_name, username)
+        view_count,
+        course:courses(title),
+        certificate_templates(issuer_name)
       `)
             .eq('verification_code', code)
             .single();
@@ -113,7 +115,6 @@ export async function GET(
                 found: true,
                 valid: false,
                 revoked: true,
-                revoke_reason: certificate.revoke_reason,
                 revoked_at: certificate.revoked_at,
             });
         }
@@ -147,7 +148,7 @@ export async function GET(
         // Increment view count
         await supabase
             .from('certificates')
-            .update({ view_count: (certificate as any).view_count + 1 })
+            .update({ view_count: (certificate.view_count || 0) + 1 })
             .eq('certificate_id', certificate.certificate_id);
 
         // Log successful verification
@@ -170,14 +171,11 @@ export async function GET(
                 verification_code: certificate.verification_code,
                 issued_at: certificate.issued_at,
                 expires_at: certificate.expires_at,
-                user_name: (certificate.user as any)?.full_name || (certificate.user as any)?.username,
+                user_name: certificate.credential_json?.credentialSubject?.name || 'Student',
                 course_name: (certificate.course as any)?.title,
-                course_description: (certificate.course as any)?.description,
                 badge_image_url: certificate.badge_image_url,
-                credential: certificate.credential_json,
-                completion_data: certificate.completion_data,
                 issuer: {
-                    name: process.env.CERTIFICATE_ISSUER_NAME || 'LMS Academy',
+                    name: certificate.credential_json?.issuer?.name || certificate.certificate_templates?.issuer_name || 'HTS Academy',
                     url: process.env.NEXT_PUBLIC_APP_URL,
                 },
             },
