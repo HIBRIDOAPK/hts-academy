@@ -12,4 +12,4 @@
  * both the server and in the browser bundle. It is a *build* arg in CI, not a
  * Dokploy service variable — see CLAUDE.md, "Build-time env vars".
  */
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME?.trim() || 'LMS Platform'
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME?.trim() || 'HTS ACADEMY'
