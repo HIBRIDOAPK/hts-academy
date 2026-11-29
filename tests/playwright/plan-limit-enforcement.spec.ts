@@ -2,7 +2,7 @@
  * Issue #658 — plan limits are enforced by the database, not just by the
  * `checkCourseLimit()` pre-check in the create-course action.
  *
- * Runs against Default School (Free: max_courses 5). The service-role client
+ * Runs against a dedicated Free school (max_courses 5). The service-role client
  * fills the tenant to its limit, then proves that:
  *   1. a direct insert past the limit — the shape of the MCP `lms_create_course`
  *      path and of raw SQL — is refused with SQLSTATE `LM001`;
@@ -17,9 +17,12 @@
 import { test, expect } from './utils/test'
 import { createClient } from '@supabase/supabase-js'
 import { loginAsTeacher } from './utils/auth'
-import { BASE, LOCALE } from './utils/constants'
+import { LOCALE } from './utils/constants'
+import { addMember, createQaTenant, destroyQaTenant, tenantBase, SEEDED, type QaTenant } from './utils/plan-gate-fixtures'
 
-const DEFAULT_TENANT = '00000000-0000-0000-0000-000000000001'
+const QA: QaTenant = { id: '00000000-0000-0000-0000-000000000658', slug: 'qa-plan-enforcement', name: 'QA Plan Enforcement', planSlug: 'e2e-unused-enforcement' }
+const DEFAULT_TENANT = QA.id
+const BASE = tenantBase(QA.slug)
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY!
@@ -43,8 +46,11 @@ test.describe.serial('Plan limits enforced by the database (#658)', () => {
   let archivedId: number
 
   test.beforeAll(async () => {
-    // Leftovers from an interrupted run must not skew the count.
-    await admin.from('courses').delete().eq('tenant_id', DEFAULT_TENANT).like('title', `${TITLE_PREFIX}%`)
+    // Do not depend on a shared tenant that other specs change during billing tests.
+    await destroyQaTenant(admin, QA)
+    await createQaTenant(admin, QA, 'free')
+    await addMember(admin, QA.id, SEEDED.owner.id, 'admin')
+    created.length = 0
 
     const { data: staff } = await admin
       .from('tenant_users')
@@ -57,7 +63,7 @@ test.describe.serial('Plan limits enforced by the database (#658)', () => {
     authorId = staff!.user_id
 
     const before = await usage()
-    expect(before.max_courses, 'Default School must be on a limited plan').toBe(5)
+    expect(before.max_courses, 'Dedicated Free school must retain its actual plan limit').toBe(5)
 
     for (let i = before.courses; i < before.max_courses; i++) {
       const { data, error } = await admin
@@ -83,7 +89,7 @@ test.describe.serial('Plan limits enforced by the database (#658)', () => {
   })
 
   test.afterAll(async () => {
-    if (created.length) await admin.from('courses').delete().in('course_id', created)
+    await destroyQaTenant(admin, QA)
   })
 
   test('a direct insert past the limit is refused with LM001', async () => {
@@ -117,7 +123,7 @@ test.describe.serial('Plan limits enforced by the database (#658)', () => {
     // The shared login helper re-tries past hydration for up to ~45s on a cold
     // dev server; the default 30s test budget is shorter than the helper's own.
     test.setTimeout(120_000)
-    await loginAsTeacher(page, BASE) // owner@e2etest.com — Default School admin
+    await loginAsTeacher(page, BASE) // seeded owner, assigned as admin of this disposable school
     await page.goto(`${BASE}/${LOCALE}/dashboard/admin/courses`)
     await expect(page.getByTestId('admin-courses-page')).toBeVisible()
 
