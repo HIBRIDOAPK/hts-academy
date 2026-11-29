@@ -4,6 +4,9 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("./sentry.server.config");
 
+    // HTS does not enable AI tracing unless an operator explicitly opts in.
+    if (process.env.HTS_ENABLE_AI_TELEMETRY !== "true") return;
+
     // Langfuse AI observability via OpenTelemetry
     const { LangfuseSpanProcessor } = await import("@langfuse/otel");
     const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
