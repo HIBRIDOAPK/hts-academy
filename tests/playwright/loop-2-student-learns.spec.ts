@@ -31,6 +31,7 @@
  */
 import { test, expect, type Page } from './utils/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { withSlug } from '../../lib/slug'
 import { TENANT_BASE, LOCALE } from './utils/constants'
 import { getServiceRoleClient, CODE_ACADEMY_TENANT } from './utils/seed-state'
 
@@ -51,6 +52,7 @@ const STUDENT = {
 /*  Fixture ids (filled by beforeAll)                                  */
 /* ------------------------------------------------------------------ */
 let courseId: number
+const courseTitle = `${FIXTURE_PREFIX} — Public Link Course ${RUN}`
 let lessonIds: number[] = []
 let exerciseId: number
 let examId: number
@@ -99,7 +101,7 @@ test.beforeAll(async () => {
     await admin
       .from('courses')
       .insert({
-        title: `${FIXTURE_PREFIX} — Public Link Course ${RUN}`,
+        title: courseTitle,
         description: 'Seeded by loop-2-student-learns.spec.ts. Safe to delete.',
         status: 'published',
         author_id: CREATOR_ID,
@@ -376,12 +378,12 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
       const loginLink = page.getByTestId('course-enroll-login')
       await expect(loginLink).toBeVisible({ timeout: 30_000 })
       expect(await loginLink.getAttribute('href')).toContain(
-        encodeURIComponent(`/courses/${courseId}?enroll=1`),
+        encodeURIComponent(`/courses/${withSlug(courseId, courseTitle)}?enroll=1`),
       )
 
       await domClick(page, 'course-enroll-cta')
       await page.waitForURL(/\/auth\/sign-up\?/, { timeout: 30_000 })
-      expect(new URL(page.url()).searchParams.get('next')).toBe(`/courses/${courseId}?enroll=1`)
+      expect(new URL(page.url()).searchParams.get('next')).toBe(`/courses/${withSlug(courseId, courseTitle)}?enroll=1`)
     })
 
     await test.step('sign-up lands on the course as an enrolled member of the school', async () => {
