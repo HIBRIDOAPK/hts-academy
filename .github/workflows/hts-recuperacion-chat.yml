@@ -1,0 +1,66 @@
+name: HTS ensayo de respaldo y recuperacion
+on:
+  push:
+    branches: [hts-recuperacion-chat]
+    paths:
+      - '.github/workflows/hts-recuperacion-chat.yml'
+      - 'scripts/ci/hts-recovery-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-recovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HTS_DISPOSABLE_CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Start disposable Supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local configuration without logging credentials
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Verify object export and restore using private Storage API
+        run: node scripts/ci/hts-recovery-storage.mjs
+      - name: Create and restore logical backup into separate local database
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          mapfile -t containers < <(docker ps --filter name=supabase_db_ --format '{{.Names}}')
+          test "${#containers[@]}" -eq 1
+          db="${containers[0]}"
+          echo "Source: disposable Supabase database; destination: separate database in same local cluster."
+          docker exec -i "$db" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > source-fingerprint.txt
+          docker exec "$db" pg_dump -U postgres -d postgres -Fc > hts-synthetic.dump
+          test -s hts-synthetic.dump
+          sha256sum hts-synthetic.dump | tee hts-synthetic.sha256
+          sha256sum -c hts-synthetic.sha256
+          docker exec "$db" createdb -U postgres -T template0 hts_restore_test
+          docker exec -i "$db" pg_restore -U postgres --exit-on-error --single-transaction -d hts_restore_test < hts-synthetic.dump
+          docker exec -i "$db" psql -X -U postgres -d hts_restore_test -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > restored-fingerprint.txt
+          diff -u source-fingerprint.txt restored-fingerprint.txt
+          cat restored-fingerprint.txt
+          echo "PASS: logical backup restored and selected counts, RLS, policies and privileges match."
+      - name: Stop disposable database and remove backup
+        if: always()
+        run: |
+          rm -f hts-synthetic.dump hts-synthetic.sha256
+          supabase stop --no-backup
