@@ -60,16 +60,17 @@ const rootBlock = ruleBody(globals, ':root')
 describe('next/font declarations (lib/themes/fonts.ts)', () => {
   it('declares every kit family exactly once, with the variable the kit maps', () => {
     for (const [family, variable] of Object.entries(KIT_FONT_VARIABLES)) {
-      const matches = fontDeclarations.filter((d) => d.loader === family.replace(/ /g, '_'))
+      const matches = fontDeclarations.filter((d) => d.loader === 'localFont' && d.options.includes(`variable: '${variable}'`))
       expect(matches, family).toHaveLength(1)
       expect(matches[0].options, family).toContain(`variable: '${variable}'`)
+      expect(matches[0].options, family).toMatch(/@fontsource-variable\/.*\.woff2/)
     }
   })
 
   it('preloads only the platform defaults', () => {
-    for (const { loader, options } of fontDeclarations) {
+    for (const { name, options } of fontDeclarations) {
       const preloaded = !/preload:\s*false/.test(options)
-      expect(preloaded, loader).toBe(loader === 'Noto_Sans' || loader === 'Geist_Mono')
+      expect(preloaded, name).toBe(name === 'notoSans' || name === 'geistMono')
     }
   })
 

@@ -217,6 +217,22 @@ afterEach(() => {
 
 // ---------------------------------------------------------------------------------------
 
+describe('HTS AI disable switch', () => {
+  it.each(['HTS_DISABLE_AI', 'HTS_PRIVATE_PREVIEW'])('blocks all resolver types without a database lookup when %s is true', async (flag) => {
+    vi.stubEnv(flag, 'true')
+    try {
+      const ai = createTenantAi(A)
+      const calls = [ai.getModelForFeature('lesson_tutor'), ai.getTranscriber(), ai.getRealtime(), ai.getImageModel()]
+      const results = await Promise.allSettled(calls)
+      expect(results.every((result) => result.status === 'rejected' && result.reason instanceof AiNotConfiguredError)).toBe(true)
+      expect(db.state.log).toHaveLength(0)
+      expect(factory.created).toHaveLength(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+
 describe('tenant isolation', () => {
   it("tenant A never gets tenant B's key", async () => {
     seed({

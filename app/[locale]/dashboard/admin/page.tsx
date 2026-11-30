@@ -21,6 +21,8 @@ import { ActivityFeed, type ActivityEvent } from '@/components/admin/dashboard/a
 import { ShareSchool } from '@/components/admin/dashboard/share-school'
 import { DraftsNudge } from '@/components/admin/dashboard/drafts-nudge'
 import { PlanFooter } from '@/components/admin/dashboard/plan-footer'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { isAiDisabled } from '@/lib/ai/availability'
 
 const DAY_MS = 86_400_000
 /**
@@ -169,7 +171,7 @@ export default async function AdminDashboardPage({
     supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
     getUiState(userId),
     getSchoolJoinUrl(),
-    getTenantAiEnabled(),
+    isAiDisabled() ? Promise.resolve(false) : getTenantAiEnabled(),
   ])
 
   const totalUsers = checked('members count', members).count
@@ -355,9 +357,9 @@ export default async function AdminDashboardPage({
         toursEnabled={areToursEnabled(uiState)}
       />
 
-      {!aiEnabled && <AiKeyBanner />}
+      {!isAiDisabled() && !aiEnabled && <AiKeyBanner />}
 
-      {(totalCourses ?? 0) === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
+      {!isAiDisabled() && (totalCourses ?? 0) === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
 
       {/* Open work comes first: it is the reason an admin opens this page */}
       <NeedsAttention items={attentionItems} hadError={attentionError} />
@@ -482,7 +484,7 @@ export default async function AdminDashboardPage({
         </aside>
       </div>
 
-      <PlanFooter
+      {!isHtsPrivatePreview() && <PlanFooter
         planName={platformPlan?.name || 'Free'}
         planSlug={planSlug}
         courses={totalCourses || 0}
@@ -490,7 +492,7 @@ export default async function AdminDashboardPage({
         maxCourses={unlimitedByMode ? -1 : (planLimits?.max_courses ?? -1)}
         maxStudents={unlimitedByMode ? -1 : (planLimits?.max_students ?? -1)}
         lifecycleApplies={subscriptionLifecycleApplies(billingMode)}
-      />
+      />}
     </div>
   )
 }

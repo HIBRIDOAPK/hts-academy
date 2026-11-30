@@ -1,73 +1,53 @@
-import {
-  Figtree,
-  Geist_Mono,
-  Instrument_Sans,
-  JetBrains_Mono,
-  Lora,
-  Noto_Sans,
-  Outfit,
-  Public_Sans,
-} from 'next/font/google'
+import localFont from 'next/font/local'
 
-/**
- * Every font family the platform can render, declared once for the root
- * layout (#762). Each one only sets a CSS variable; `app/globals.css` maps the
- * `--font-sans` / `--font-heading` / `--font-mono` roles onto them, and a theme
- * kit reassigns the roles in `TenantCssVarsServer` (see `deriveKitStructure`).
- *
- * All variables go on `<html>`: a role declared on `:root` can only resolve a
- * variable that is set on that same element.
- *
- * `next/font` only accepts literal options, so the variable names are spelled
- * out here and kept in step with `KIT_FONT_VARIABLES` in `./kit` by
- * `tests/unit/theme-kit-tokens.test.ts`.
- */
-
-// Platform defaults, preloaded on every route.
-const notoSans = Noto_Sans({ variable: '--font-noto-sans', subsets: ['latin'] })
-const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] })
-
-// Theme kit families. Not preloaded: a file downloads only when a school's
-// pairing renders text in it, and `adjustFontFallback` sizes the fallback face
-// to the real metrics so the swap does not shift the layout.
-const instrumentSans = Instrument_Sans({
+// Fontsource packages include the original font licenses.
+const notoSans = localFont({
+  src: '../../node_modules/@fontsource-variable/noto-sans/files/noto-sans-latin-wght-normal.woff2',
+  variable: '--font-noto-sans',
+  weight: '100 900',
+})
+const geistMono = localFont({
+  src: '../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2',
+  variable: '--font-geist-mono',
+  weight: '100 900',
+})
+const instrumentSans = localFont({
+  src: '../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
   variable: '--font-instrument-sans',
-  subsets: ['latin'],
+  weight: '400 700',
   preload: false,
-  adjustFontFallback: true,
 })
-const jetBrainsMono = JetBrains_Mono({
+const jetBrainsMono = localFont({
+  src: '../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
   variable: '--font-jetbrains-mono',
-  subsets: ['latin'],
+  weight: '100 800',
   preload: false,
-  adjustFontFallback: true,
 })
-const lora = Lora({
+const lora = localFont({
+  src: '../../node_modules/@fontsource-variable/lora/files/lora-latin-wght-normal.woff2',
   variable: '--font-lora',
-  subsets: ['latin'],
+  weight: '400 700',
   preload: false,
-  adjustFontFallback: true,
 })
-const publicSans = Public_Sans({
+const publicSans = localFont({
+  src: '../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2',
   variable: '--font-public-sans',
-  subsets: ['latin'],
+  weight: '100 900',
   preload: false,
-  adjustFontFallback: true,
 })
-const outfit = Outfit({
+const outfit = localFont({
+  src: '../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2',
   variable: '--font-outfit',
-  subsets: ['latin'],
+  weight: '100 900',
   preload: false,
-  adjustFontFallback: true,
 })
-const figtree = Figtree({
+const figtree = localFont({
+  src: '../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2',
   variable: '--font-figtree',
-  subsets: ['latin'],
+  weight: '300 900',
   preload: false,
-  adjustFontFallback: true,
 })
 
-/** The class list for `<html>`: one variable class per family. */
 export const fontVariables = [
   notoSans,
   geistMono,
@@ -77,6 +57,4 @@ export const fontVariables = [
   publicSans,
   outfit,
   figtree,
-]
-  .map((font) => font.variable)
-  .join(' ')
+].map((font) => font.variable).join(' ')

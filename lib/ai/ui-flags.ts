@@ -4,6 +4,7 @@ import { cache } from 'react'
 
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
+import { isAiDisabled } from './availability'
 
 import { isAiConfigured } from './tenant-ai'
 
@@ -20,6 +21,7 @@ import { isAiConfigured } from './tenant-ai'
  * `cache()` dedupes it between a layout and the page under it in one request.
  */
 export const getTenantAiEnabled = cache(async (): Promise<boolean> => {
+  if (isAiDisabled()) return false
   try {
     const [supabase, tenantId] = await Promise.all([createClient(), getCurrentTenantId()])
     const flags = await isAiConfigured(supabase, tenantId)
