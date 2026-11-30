@@ -6,8 +6,6 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
 import { isAiDisabled } from './availability'
 
-import { isAiConfigured } from './tenant-ai'
-
 /**
  * UI-only flag: does this school have at least one ACTIVE AI provider key?
  * Server components use it to hide AI entry points (the Aristotle trigger,
@@ -23,6 +21,7 @@ import { isAiConfigured } from './tenant-ai'
 export const getTenantAiEnabled = cache(async (): Promise<boolean> => {
   if (isAiDisabled()) return false
   try {
+    const { isAiConfigured } = await import('./tenant-ai')
     const [supabase, tenantId] = await Promise.all([createClient(), getCurrentTenantId()])
     const flags = await isAiConfigured(supabase, tenantId)
     return Object.values(flags).some(Boolean)
