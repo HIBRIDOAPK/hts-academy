@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   role: 'admin',
+  activeRole: 'admin',
   preview: true,
   solana: vi.fn(async () => null),
   binance: vi.fn(async () => null),
@@ -14,7 +15,7 @@ vi.mock('next/navigation', () => ({ redirect: () => { throw new Error('redirect'
 vi.mock('next/link', () => ({ default: () => null }))
 vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }))
 vi.mock('@/lib/themes/hts-preview', () => ({ isHtsPrivatePreview: () => state.preview }))
-vi.mock('@/lib/supabase/get-user-role', () => ({ getUserRole: async () => state.role }))
+vi.mock('@/lib/supabase/get-user-role', () => ({ getUserRole: async () => state.role, getActiveMemberRole: async () => state.activeRole }))
 vi.mock('@/lib/supabase/tenant', () => ({
   getCurrentTenantId: async () => 'test-tenant',
   getCurrentUserId: async () => 'test-user',
@@ -43,6 +44,7 @@ vi.mock('@/components/ui/tabs', () => ({ Tabs: () => null, TabsContent: () => nu
 vi.mock('@/components/ui/card', () => ({ Card: () => null, CardContent: () => null, CardDescription: () => null, CardHeader: () => null, CardTitle: () => null }))
 vi.mock('@/components/admin/general-settings-form', () => ({ default: () => null }))
 vi.mock('@/components/admin/email-settings-form', () => ({ default: () => null }))
+vi.mock('@/components/hts/manual-payment-settings', () => ({ HtsManualPaymentSettings: () => null }))
 vi.mock('@/components/admin/payment-settings-form', () => ({ default: () => null }))
 vi.mock('@/components/admin/enrollment-settings-form', () => ({ default: () => null }))
 vi.mock('@/components/shared/tours-toggle', () => ({ ToursToggle: () => null }))
@@ -53,11 +55,12 @@ vi.mock('@/components/challenges/challenge-links-list', () => ({ ChallengeLinksL
 
 import SettingsPage from '@/app/[locale]/dashboard/admin/settings/page'
 
-const load = (tab?: string) => SettingsPage({ searchParams: Promise.resolve({ tab }) })
+const load = (tab?: string, vista?: string) => SettingsPage({ searchParams: Promise.resolve({ tab, vista }) })
 
 beforeEach(() => {
   vi.clearAllMocks()
   state.role = 'admin'
+  state.activeRole = 'admin'
   state.preview = true
 })
 
@@ -69,12 +72,25 @@ describe('HTS private settings request isolation', () => {
     expect(state.stripe).not.toHaveBeenCalled()
     expect(state.count).not.toHaveBeenCalled()
   })
-  it('only reads payment status in the payment tab and never refreshes Stripe', async () => {
-    await load('payment')
+  it('reads provider status only in advanced payment settings and never refreshes Stripe', async () => {
+    await load('payment', 'avanzada')
     expect(state.solana).toHaveBeenCalledOnce()
     expect(state.binance).toHaveBeenCalledOnce()
     expect(state.stripe).not.toHaveBeenCalled()
     expect(state.count).not.toHaveBeenCalled()
+  })
+  it('skips all legacy settings and provider queries in the lightweight payment view', async () => {
+    await load('payment')
+    expect(state.settings).not.toHaveBeenCalled()
+    expect(state.solana).not.toHaveBeenCalled()
+    expect(state.binance).not.toHaveBeenCalled()
+    expect(state.stripe).not.toHaveBeenCalled()
+    expect(state.count).not.toHaveBeenCalled()
+  })
+  it('refuses the lightweight payment view when active membership is not admin', async () => {
+    state.activeRole = 'student'
+    await expect(load('payment')).rejects.toThrow('redirect')
+    expect(state.settings).not.toHaveBeenCalled()
   })
   it('reads enrollment counts only for enrollment', async () => {
     await load('enrollment')
