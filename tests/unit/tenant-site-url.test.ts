@@ -52,3 +52,31 @@ describe('buildJoinUrl', () => {
     expect(await buildJoinUrl('test-school')).toBe('https://test-school.preciopana.com/join-school')
   })
 })
+
+describe('HTS private invitation origin', () => {
+  beforeEach(() => {
+    vi.stubEnv('HTS_PRIVATE_PREVIEW', 'true')
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://hts-academy-preview.megamarket-offcial.workers.dev')
+    state.host = 'untrusted.example'
+    state.proto = 'http'
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('uses the configured single origin, ignoring tenant slug, custom domain and request host', async () => {
+    expect(await buildJoinUrl('school', 'other.example')).toBe(
+      'https://hts-academy-preview.megamarket-offcial.workers.dev/es/join-school'
+    )
+  })
+
+  it('supports local isolated worker tests', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://127.0.0.1:8787')
+    expect(await buildJoinUrl('school')).toBe('http://127.0.0.1:8787/es/join-school')
+  })
+
+  it.each(['', 'http://other.example', 'https://user:pass@other.example', 'https://example.test/?token=secret'])(
+    'rejects missing or unsafe origin %s', async (url) => {
+      vi.stubEnv('NEXT_PUBLIC_APP_URL', url)
+      await expect(buildJoinUrl('school')).rejects.toThrow()
+    }
+  )
+})

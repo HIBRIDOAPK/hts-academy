@@ -2,7 +2,8 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getActiveMemberRole, getUserRole } from '@/lib/supabase/get-user-role'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { isEmailVerified, EMAIL_NOT_VERIFIED_ERROR } from '@/lib/auth/require-verified-email'
 import { issueInvitation, buildJoinUrl } from '@/lib/tenant/invitations'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
@@ -37,9 +38,17 @@ export async function createInvitation({
   role: 'student' | 'teacher'
   sendEmailInvite: boolean
 }): Promise<CreateInvitationResult> {
-  const userRole = await getUserRole()
+  const userRole = isHtsPrivatePreview() ? await getActiveMemberRole() : await getUserRole()
   if (userRole !== 'admin') {
     return { success: false, error: 'Unauthorized' }
+  }
+
+  // Server actions can receive arbitrary runtime values despite TypeScript.
+  if ((role !== 'student' && role !== 'teacher') ||
+      typeof email !== 'string' || email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      typeof sendEmailInvite !== 'boolean') {
+    return { success: false, error: 'Invalid invitation data' }
   }
 
   if (!(await isEmailVerified())) {
@@ -57,7 +66,7 @@ export async function createInvitation({
   const result = await issueInvitation({
     admin: adminClient,
     tenantId,
-    email,
+    email: email.trim().toLowerCase(),
     role,
     invitedBy: userId,
     sendEmailInvite,

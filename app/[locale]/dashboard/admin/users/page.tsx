@@ -12,6 +12,8 @@ import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
 import { fetchAuthEmails } from '@/lib/supabase/auth-emails'
 import { getSchoolJoinUrl } from '@/app/actions/admin/invitations'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 
 export default async function AdminUsersPage() {
   const t = await getTranslations('dashboard.admin.users')
@@ -22,6 +24,9 @@ export default async function AdminUsersPage() {
   if (!userId) {
     redirect('/auth/login')
   }
+
+  const privatePreview = isHtsPrivatePreview()
+  if (privatePreview && (await getActiveMemberRole()) !== 'admin') redirect('/dashboard')
 
   const tenantId = await getCurrentTenantId()
 
@@ -85,7 +90,7 @@ export default async function AdminUsersPage() {
           <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{t('description')}</p>
         </div>
-        <InviteUserDialog joinUrl={joinUrl} />
+        <InviteUserDialog joinUrl={joinUrl} privatePreview={privatePreview} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

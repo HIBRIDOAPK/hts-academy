@@ -32,6 +32,7 @@ import { createInvitation } from '@/app/actions/admin/invitations'
 
 interface InviteUserDialogProps {
   joinUrl: string
+  privatePreview?: boolean
 }
 
 /**
@@ -45,7 +46,7 @@ interface InviteResult {
   joinUrl: string
 }
 
-export function InviteUserDialog({ joinUrl }: InviteUserDialogProps) {
+export function InviteUserDialog({ joinUrl, privatePreview = false }: InviteUserDialogProps) {
   const t = useTranslations('dashboard.admin.users.invite')
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -94,7 +95,7 @@ export function InviteUserDialog({ joinUrl }: InviteUserDialogProps) {
 
     setSending(false)
 
-    if (res.success) {
+    if (res.success && (!privatePreview || res.joinUrl)) {
       setResult({ emailSent: res.emailSent === true, joinUrl: res.joinUrl || joinUrl })
     } else {
       setError(res.error || t('genericError'))
@@ -108,13 +109,17 @@ export function InviteUserDialog({ joinUrl }: InviteUserDialogProps) {
    * person as a plain student.
    */
   const recordInvitationForLink = async (): Promise<string | null> => {
-    if (!email.trim()) return joinUrl
+    if (!email.trim()) {
+      if (!privatePreview) return joinUrl
+      setError(t('emailRequired'))
+      return null
+    }
     const res = await createInvitation({
       email: email.trim(),
       role,
       sendEmailInvite: false,
     })
-    if (!res.success) {
+    if (!res.success || (privatePreview && !res.joinUrl)) {
       setError(res.error || t('genericError'))
       return null
     }
@@ -281,6 +286,7 @@ export function InviteUserDialog({ joinUrl }: InviteUserDialogProps) {
                   variant="outline"
                   className="flex-1 gap-2"
                   onClick={handleWhatsApp}
+                  disabled={sending || (privatePreview && !email.trim())}
                   data-testid="invite-whatsapp"
                 >
                   <IconBrandWhatsapp className="h-4 w-4" />
@@ -290,6 +296,7 @@ export function InviteUserDialog({ joinUrl }: InviteUserDialogProps) {
                   variant="outline"
                   className="flex-1 gap-2"
                   onClick={handleCopyLink}
+                  disabled={sending || (privatePreview && !email.trim())}
                   data-testid="invite-copy-link"
                 >
                   {copied ? (

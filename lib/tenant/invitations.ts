@@ -3,6 +3,7 @@ import { sendEmail } from '@/lib/email/send'
 import { invitationTemplate } from '@/lib/email/templates/invitation'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
 import { getTenantSiteUrl } from '@/lib/platform/tenant-site-url'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { generateInviteToken, withInviteToken } from '@/lib/tenant/invitation-token'
 
 /** How long an invitation link stays valid (`tenant_invitations.expires_at`). */
@@ -33,6 +34,19 @@ export interface IssueInvitationResult {
  * otherwise (#673).
  */
 export async function buildJoinUrl(slug?: string | null, domain?: string | null): Promise<string> {
+  if (isHtsPrivatePreview()) {
+    // HTS runs on a single configured origin, not <tenant>.<platform>.
+    // Never construct a secret-bearing invitation from a request Host header.
+    const configured = process.env.NEXT_PUBLIC_APP_URL
+    if (!configured) throw new Error('HTS Academy: application URL is not configured.')
+    const url = new URL(configured)
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+        url.username || url.password || url.search || url.hash) {
+      throw new Error('HTS Academy: invalid application URL.')
+    }
+    return new URL('/es/join-school', url.origin).toString()
+  }
   return `${await getTenantSiteUrl(slug || 'app', domain)}/join-school`
 }
 
@@ -64,10 +78,12 @@ export async function issueInvitation({
   sendEmailInvite: boolean
   inviterName?: string
 }): Promise<IssueInvitationResult> {
-  const normalizedEmail = email.toLowerCase()
+  const normalizedEmail = email.trim().toLowerCase()
+  const { data: tenant } = await admin.from('tenants').select('name, slug, domain').eq('id', tenantId).single()
 
   const token = generateInviteToken()
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const joinUrl = withInviteToken(await buildJoinUrl(tenant?.slug, tenant?.domain), token)
 
   const { data: existingInvite } = await admin
     .from('tenant_invitations')
@@ -99,9 +115,6 @@ export async function issueInvitation({
     console.error('Failed to create invitation:', writeError)
     return { ok: false, error: 'Failed to create invitation', emailSent: false, joinUrl: '' }
   }
-
-  const { data: tenant } = await admin.from('tenants').select('name, slug, domain').eq('id', tenantId).single()
-  const joinUrl = withInviteToken(await buildJoinUrl(tenant?.slug, tenant?.domain), token)
 
   // The invitation row exists either way; what the caller learns is whether
   // the email really went out, never a guess.
