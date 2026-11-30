@@ -215,7 +215,7 @@ describe('applies_to_providers stays retired (#547 §3)', () => {
  * caller that feeds it raw `transactions.amount` is exactly as wrong as a
  * hand-rolled reduce and must be policed the same way.
  */
-const SUMS_AMOUNT = /\bsum\s*\+[^\n]*\bamount\b|\bsumByCurrency\s*\(/
+const SUMS_AMOUNT = /\bsum\s*\+[^\n]*\bamount\b|\bsumByCurrency\s*\(|\btransactionTotalsByCurrency\s*\(/
 
 describe('refund-aware money sums (#547 §1)', () => {
   /**
@@ -261,5 +261,11 @@ describe('refund-aware money sums (#547 §1)', () => {
     // 2, not 3: the admin dashboard's fold moved to lib/admin/dashboard-metrics.ts
     // (netOfRefunds, unit-tested), so its page no longer sums in place.
     expect(seen.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('the currency-grouped transaction helper subtracts refunds', () => {
+    const source = readFileSync(join(process.cwd(), 'lib/payments/transaction-totals.ts'), 'utf8')
+    expect(source).toContain('netOfRefunds(amount,')
+    expect(source).toContain('row.refunded_amount')
   })
 })
