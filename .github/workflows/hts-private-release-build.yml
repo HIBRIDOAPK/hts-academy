@@ -44,11 +44,13 @@ jobs:
           grep -F 'nodejs_compat' cloudflare.config.ts
           bundle=.cloudflare/output/v1/workers/default/bundle
           test -d "$bundle"
+          map_count=$(find "$bundle" -type f -name '*.map' | wc -l)
+          test "$map_count" -eq 0
           bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
           test "$bytes" -gt 0
           test "$bytes" -le 67108864
           gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
-          printf 'commit=%s\nworker=hts-academy-preview\nmode=private\ncredentials=synthetic-only\nbytes=%s\nestimated_gzip_bytes=%s\n' "$GITHUB_SHA" "$bytes" "$gzip_bytes" | tee hts-worker-release-report.txt
+          printf 'commit=%s\nworker=hts-academy-preview\nmode=private\ncredentials=synthetic-only\nsource_maps=%s\nbytes=%s\nestimated_gzip_bytes=%s\n' "$GITHUB_SHA" "$map_count" "$bytes" "$gzip_bytes" | tee hts-worker-release-report.txt
           find .cloudflare/output/v1 -maxdepth 4 -type d | sort | tee -a hts-worker-release-report.txt
           echo "This run is compile-only. Never deploy the synthetic-key build."
       - uses: actions/upload-artifact@v4

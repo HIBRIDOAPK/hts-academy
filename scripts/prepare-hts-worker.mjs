@@ -48,6 +48,20 @@ export default defineConfig(async (env) => {
     ? await (generatedConfig as UserConfigFn)(env)
     : await generatedConfig
   return mergeConfig(base, {
+    // Cloudflare uploads every map emitted by a cf build. The full Next.js
+    // server graph exceeds the platform's independent 60 MiB encoded-map
+    // limit, while maps are not required to execute the production Worker.
+    build: {
+      sourcemap: false,
+    },
+    environments: {
+      rsc: {
+        build: { sourcemap: false },
+      },
+      ssr: {
+        build: { sourcemap: false },
+      },
+    },
     define: {
       'process.env.HTS_PRIVATE_PREVIEW': JSON.stringify('true'),
       'process.env.HTS_ADMISSIONS_ENABLED': ${JSON.stringify(JSON.stringify(String(admissionsEnabled)))},
