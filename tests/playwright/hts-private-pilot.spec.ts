@@ -101,3 +101,52 @@ test('private mode refuses joining without a valid invitation and consumes a mat
   const invitation = await admin.from('tenant_invitations').select('status').eq('id',issued.data!.id).single()
   expect(invitation.data?.status).toBe('accepted')
 })
+
+test('official Supabase invite activates a brand-new account without an email provider', async ({ request }) => {
+  const admin = getServiceRoleClient()
+  const synthetic = 'hts-private-activation@example.test'
+  const password = 'LocalSyntheticActivation123!'
+  // Only the disposable fixture database is used. Never print the token or link.
+  const generated = await admin.auth.admin.generateLink({
+    type: 'invite',
+    email: synthetic,
+    options: { data: { full_name: 'Synthetic new applicant' } },
+  })
+  expect(generated.error).toBeNull()
+  const id = generated.data.user!.id
+  const token = generated.data.properties!.hashed_token
+  expect(Boolean(token)).toBe(true)
+  const before = await admin.from('tenant_users').select('role').eq('tenant_id',CODE_ACADEMY_TENANT).eq('user_id',id).maybeSingle()
+  expect(before.error).toBeNull()
+  expect(before.data).toBeNull()
+
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}})
+  const activated = await client.auth.verifyOtp({type:'invite',token_hash:token})
+  expect(activated.error).toBeNull()
+  expect(activated.data.user?.id).toBe(id)
+  expect(Boolean(activated.data.user?.email_confirmed_at)).toBe(true)
+  const setPassword = await client.auth.updateUser({password})
+  expect(setPassword.error).toBeNull()
+  await client.auth.signOut()
+  const signed = await client.auth.signInWithPassword({email:synthetic,password})
+  expect(signed.error).toBeNull()
+
+  // Generating an invite must not mint an authentication credential for an
+  // already-confirmed account. This is a required gate for manual activation.
+  const duplicate = await admin.auth.admin.generateLink({type:'invite',email:synthetic})
+  expect(Boolean(duplicate.error)).toBe(true)
+  const replayClient = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false}})
+  const replay = await replayClient.auth.verifyOtp({type:'invite',token_hash:token})
+  expect(Boolean(replay.error)).toBe(true)
+
+  const headers={authorization:'Bearer '+signed.data.session!.access_token}
+  const join=(inviteToken?:string)=>request.post('http://lvh.me:3000/api/tenant/switch',{headers,data:{tenantId:CODE_ACADEMY_TENANT,join:true,...(inviteToken?{inviteToken}:{})}})
+  expect((await join()).ok()).toBe(false)
+  const inviter=await admin.from('tenant_users').select('user_id').eq('tenant_id',CODE_ACADEMY_TENANT).eq('role','admin').eq('status','active').limit(1).single()
+  expect(inviter.error).toBeNull()
+  const issue=await admin.from('tenant_invitations').insert({tenant_id:CODE_ACADEMY_TENANT,email:synthetic,role:'student',invited_by:inviter.data!.user_id}).select('token').single()
+  expect(issue.error).toBeNull()
+  const joined=await join(issue.data!.token)
+  expect(joined.status()).toBe(200)
+  expect(await joined.json()).toMatchObject({role:'student',joined:true})
+})
