@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { headers } from 'next/headers'
+import { cache } from 'react'
 
 export interface Tenant {
   id: string
@@ -32,7 +33,8 @@ export async function getTenantFromSubdomain(slug: string): Promise<Tenant | nul
  * Get the current tenant from request headers (set by middleware).
  * For use in server components.
  */
-export async function getCurrentTenant(): Promise<Tenant | null> {
+// Deduplicate metadata and layout reads only within a React server request.
+export const getCurrentTenant = cache(async (): Promise<Tenant | null> => {
   const headersList = await headers()
   const tenantId = headersList.get('x-tenant-id')
 
@@ -49,7 +51,7 @@ export async function getCurrentTenant(): Promise<Tenant | null> {
     .eq('status', 'active')
     .single()
   return data
-}
+})
 
 /**
  * Get the current tenant ID from headers. Quick accessor.

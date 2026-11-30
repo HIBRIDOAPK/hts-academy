@@ -37,7 +37,7 @@ export async function joinSchool({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   /**
    * The secret from the invitation link (`?invite=<token>`). An invitation is
@@ -48,6 +48,10 @@ export async function joinSchool({
    */
   inviteToken?: string | null
 }): Promise<JoinSchoolOutcome> {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && !user.email_confirmed_at) {
+    return { ok: false, code: 'failed', error: 'HTS Academy: verify your email before accepting an invitation.' }
+  }
+
   // Read the membership with the admin client, not the caller's RLS client
   // (#550): a removed member's own row may be invisible to them, and a false
   // "no membership" here would fall through to an INSERT that dies on the
@@ -128,6 +132,13 @@ export async function joinSchool({
       assignedRole =
         claimed.role === 'admin' ? 'admin' : claimed.role === 'teacher' ? 'teacher' : 'student'
     }
+  }
+
+  // Private HTS preview: creating or restoring a membership requires an
+  // invitation that was successfully claimed for this user and tenant.
+  // This applies to web and native callers of the shared join service.
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && !viaInvite) {
+    return { ok: false, code: 'failed', error: 'HTS Academy: a valid invitation is required.' }
   }
 
   // The invitation was spent before the membership write below; give it back if
@@ -280,10 +291,13 @@ export async function canJoinWithoutAsking({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   inviteToken?: string | null
 }): Promise<boolean> {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') {
+    return hasValidInvitation({ admin, user, tenantId, inviteToken })
+  }
   const { data: memberships } = await admin
     .from('tenant_users')
     .select('tenant_id')
@@ -308,13 +322,13 @@ export async function hasValidInvitation({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   inviteToken?: string | null
 }): Promise<boolean> {
   const token = parseInviteToken(inviteToken)
   const email = user.email?.trim().toLowerCase()
-  if (!token || !email) return false
+  if (!token || !email || (process.env.HTS_PRIVATE_PREVIEW === 'true' && !user.email_confirmed_at)) return false
   const { data: invitation } = await admin
     .from('tenant_invitations')
     .select('id')

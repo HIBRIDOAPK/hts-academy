@@ -48,6 +48,7 @@ import {
     CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { useTenant } from "@/components/tenant/tenant-provider"
+import { HTS_PREVIEW_BRAND } from "@/lib/themes/hts-preview"
 import { useLogout } from "@/hooks/use-logout"
 import { useActiveNav } from "@/hooks/use-active-nav"
 import { useNotificationCounts } from "@/components/notifications/notification-counts"
@@ -100,9 +101,11 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
     userRole: 'student' | 'teacher' | 'admin' | null
     /** The school's `challenges_enabled` switch; false hides every Retos entry. */
     challengesEnabled?: boolean
+    /** Avoid speculative server requests on the resource-limited HTS Worker. */
+    privatePreview?: boolean
 }
 
-function NavEntry({ item }: { item: NavItem }) {
+function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boolean }) {
     const locale = useLocale()
     const href = `/${locale}${item.href}`
     const { isActive } = useActiveNav()
@@ -114,7 +117,7 @@ function NavEntry({ item }: { item: NavItem }) {
         return (
             <SidebarMenuItem {...tourProps}>
                 <SidebarMenuButton
-                    render={<Link href={href} />}
+                    render={<Link href={href} prefetch={privatePreview ? false : undefined} />}
                     isActive={active}
                     // Collapsed to icons the chip is hidden: the tooltip and the
                     // dot on the icon carry the count instead.
@@ -153,7 +156,7 @@ function NavEntry({ item }: { item: NavItem }) {
             render={<SidebarMenuItem {...tourProps} />}
         >
             <SidebarMenuButton
-                render={<Link href={href} />}
+                render={<Link href={href} prefetch={privatePreview ? false : undefined} />}
                 isActive={active}
                 tooltip={item.title}
             >
@@ -169,7 +172,7 @@ function NavEntry({ item }: { item: NavItem }) {
             <CollapsibleContent>
                 <SidebarMenuSub>
                     {item.items.map((sub) => (
-                        <NavSubEntry key={sub.href} sub={sub} active={isActive(sub.href)} />
+                        <NavSubEntry key={sub.href} sub={sub} active={isActive(sub.href)} privatePreview={privatePreview} />
                     ))}
                 </SidebarMenuSub>
             </CollapsibleContent>
@@ -177,11 +180,12 @@ function NavEntry({ item }: { item: NavItem }) {
     )
 }
 
-function NavSubEntry({ sub, active }: { sub: NavSubItem; active: boolean }) {
+function NavSubEntry({ sub, active, privatePreview }: { sub: NavSubItem; active: boolean; privatePreview: boolean }) {
+    const locale = useLocale()
     const badge = useNavBadge(sub.badgeKey)
     return (
         <SidebarMenuSubItem {...(sub.tourId ? { 'data-tour': sub.tourId } : {})}>
-            <SidebarMenuSubButton render={<Link href={sub.href} />} isActive={active}>
+            <SidebarMenuSubButton render={<Link href={privatePreview ? `/${locale}${sub.href}` : sub.href} prefetch={privatePreview ? false : undefined} />} isActive={active}>
                 <UnreadLabel title={sub.title} count={badge} />
                 {badge > 0 && (
                     <span
@@ -197,13 +201,15 @@ function NavSubEntry({ sub, active }: { sub: NavSubItem; active: boolean }) {
     )
 }
 
-export function AppSidebar({ userRole, challengesEnabled = false, ...props }: AppSidebarProps) {
+export function AppSidebar({ userRole, challengesEnabled = false, privatePreview = false, ...props }: AppSidebarProps) {
+    const locale = useLocale()
     const t = useTranslations('sidebar')
     const tenant = useTenant()
     const logout = useLogout()
 
     const schoolName = tenant?.name || t('platform')
     const logoUrl = tenant?.logo_url
+    const isHtsLogo = logoUrl === HTS_PREVIEW_BRAND.logo
     const initials = schoolName.slice(0, 2).toUpperCase()
 
     const navItems = React.useMemo((): NavItem[] => {
@@ -242,7 +248,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
                         { title: t('invoices'), href: "/dashboard/admin/invoices" },
                     ],
                 },
-                { title: t('analytics'), href: "/dashboard/admin/analytics", icon: IconChartBar },
+                { title: privatePreview ? (locale === 'es' ? 'Indicadores' : 'Indicators') : t('analytics'), href: privatePreview ? "/dashboard/admin/indicadores" : "/dashboard/admin/analytics", icon: IconChartBar },
                 {
                     title: t('website'), href: "/dashboard/admin/landing-page", icon: IconLayout,
                     items: [
@@ -255,8 +261,10 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
                     items: [
                         { title: t('billing'), href: "/dashboard/admin/billing" },
                         { title: t('apiTokens'), href: "/dashboard/admin/api-tokens" },
-                        { title: t('aiSettings'), href: "/dashboard/admin/settings/ai" },
-                        { title: t('aiUsage'), href: "/dashboard/admin/ai-usage" },
+                        ...(!privatePreview ? [
+                            { title: t('aiSettings'), href: "/dashboard/admin/settings/ai" },
+                            { title: t('aiUsage'), href: "/dashboard/admin/ai-usage" },
+                        ] : []),
                         { title: t('webhooks'), href: "/dashboard/admin/settings/webhooks" },
                     ],
                 },
@@ -289,7 +297,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
                 { title: t('community'), href: "/dashboard/student/community", icon: IconMessages, badgeKey: 'community' },
                 { title: t('challenges'), href: "/dashboard/student/challenges", icon: IconTrophy },
                 { title: t('groups'), href: "/dashboard/student/groups", icon: IconUsersGroup },
-                { title: t('aiAssistant'), href: "/dashboard/student/ai-assistant", icon: IconSparkles },
+                ...(!privatePreview ? [{ title: t('aiAssistant'), href: "/dashboard/student/ai-assistant", icon: IconSparkles }] : []),
                 {
                     title: t('myBilling'), href: "/dashboard/student/billing", icon: IconReceipt,
                     items: [
@@ -301,22 +309,23 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
         }
 
         return withoutChallenges(items[userRole] || [], challengesEnabled)
-    }, [userRole, t, challengesEnabled])
+    }, [userRole, t, challengesEnabled, privatePreview, locale])
 
     return (
         <Sidebar collapsible="icon" {...props}>
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
+                        <SidebarMenuButton size="lg" render={<Link href={privatePreview ? `/${locale}/dashboard` : "/dashboard"} prefetch={privatePreview ? false : undefined} />}>
                             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground overflow-hidden">
                                 {logoUrl ? (
                                     <Image
                                         src={logoUrl}
-                                        alt={schoolName}
+                                        alt={isHtsLogo ? "" : schoolName}
                                         width={32}
                                         height={32}
-                                        className="size-8 object-cover"
+                                        unoptimized={isHtsLogo}
+                                        className={isHtsLogo ? "size-8 bg-background object-contain" : "size-8 object-cover"}
                                     />
                                 ) : (
                                     <span className="text-xs font-bold">{initials}</span>
@@ -336,7 +345,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
                     <SidebarGroupContent>
                         <SidebarMenu>
                             {navItems.map((item) => (
-                                <NavEntry key={item.href} item={item} />
+                                <NavEntry key={item.href} item={item} privatePreview={privatePreview} />
                             ))}
                         </SidebarMenu>
                     </SidebarGroupContent>
@@ -346,7 +355,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, ...props }: Ap
             <SidebarFooter>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton render={<Link href="/dashboard/settings" />} tooltip={t('settings')}>
+                        <SidebarMenuButton render={<Link href={privatePreview && userRole === "admin" ? `/${locale}/dashboard/admin/settings` : "/dashboard/settings"} prefetch={privatePreview ? false : undefined} />} tooltip={t('settings')}>
                             <IconSettings />
                             <span>{t('settings')}</span>
                         </SidebarMenuButton>

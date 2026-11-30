@@ -4,8 +4,7 @@ import { cache } from 'react'
 
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
-
-import { isAiConfigured } from './tenant-ai'
+import { isAiDisabled } from './availability'
 
 /**
  * UI-only flag: does this school have at least one ACTIVE AI provider key?
@@ -20,7 +19,9 @@ import { isAiConfigured } from './tenant-ai'
  * `cache()` dedupes it between a layout and the page under it in one request.
  */
 export const getTenantAiEnabled = cache(async (): Promise<boolean> => {
+  if (isAiDisabled()) return false
   try {
+    const { isAiConfigured } = await import('./tenant-ai')
     const [supabase, tenantId] = await Promise.all([createClient(), getCurrentTenantId()])
     const flags = await isAiConfigured(supabase, tenantId)
     return Object.values(flags).some(Boolean)

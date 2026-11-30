@@ -21,6 +21,7 @@ import { OpenPanelComponent } from '@openpanel/nextjs';
 import { isAnalyticsEnvironmentEnabled } from '@/lib/analytics/exclusions';
 import { getSessionReplayConfig } from '@/lib/analytics/replay';
 import { hasPlanFeature } from '@/lib/plans/server';
+import { HTS_PREVIEW_BRAND, isHtsPrivatePreview } from '@/lib/themes/hts-preview';
 
 export async function generateMetadata({
   params,
@@ -29,19 +30,24 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'seo' });
-  const { baseUrl, siteName, tenant } = await getSeoContext();
+  const { baseUrl, siteName: tenantSiteName, tenant } = await getSeoContext();
+  const preview = isHtsPrivatePreview();
+  const siteName = preview ? HTS_PREVIEW_BRAND.name : tenantSiteName;
   const description = t('defaultDescription');
 
   // Same cached lookup the layout body uses below (unstable_cache keyed by
   // tenant.id, 60s TTL) — favicon_url rides along with the other branding
   // settings already fetched per request, no extra query.
-  const faviconSetting = tenant
+  const faviconSetting = tenant && !preview
     ? (await getTenantSettings(tenant.id)).find((s) => s.setting_key === 'favicon_url')?.setting_value
     : undefined;
 
   return {
     metadataBase: new URL(baseUrl),
-    icons: resolveFaviconIcons((faviconSetting as { value?: string } | undefined)?.value),
+    icons: preview
+      ? [{ url: HTS_PREVIEW_BRAND.logo, type: 'image/png' }]
+      : resolveFaviconIcons((faviconSetting as { value?: string } | undefined)?.value),
+    ...(preview ? { robots: { index: false, follow: false } } : {}),
     title: {
       default: siteName,
       template: `%s | ${siteName}`,
@@ -121,8 +127,8 @@ export default async function RootLayout({
   // Enable static rendering
   setRequestLocale(locale);
 
-  const messages = await getMessages();
-  const tenant = await getCurrentTenant();
+  const [messages, tenant] = await Promise.all([getMessages(), getCurrentTenant()]);
+  const preview = isHtsPrivatePreview();
 
   // Load tenant settings for branding overrides (use admin client to bypass RLS
   // since these are public tenant configuration, not user-specific data)
@@ -141,22 +147,23 @@ export default async function RootLayout({
   // recommended swatch below that. Logo and name apply on every plan — a school
   // must stay recognisable. TenantCssVarsServer (the only writer of the theme
   // vars) and the default light/dark mode both read this one resolved value.
-  const customBranding = tenant ? await hasPlanFeature(tenant.id, 'custom_branding') : false;
+  const customBranding = tenant && !preview ? await hasPlanFeature(tenant.id, 'custom_branding') : false;
 
   const tenantInfo = tenant ? {
     id: tenant.id,
     slug: tenant.slug,
-    name: tenantSettings.site_name?.value || tenant.name,
-    logo_url: tenantSettings.logo_url?.value || tenant.logo_url,
+    name: preview ? HTS_PREVIEW_BRAND.name : tenantSettings.site_name?.value || tenant.name,
+    logo_url: preview ? HTS_PREVIEW_BRAND.logo : tenantSettings.logo_url?.value || tenant.logo_url,
     plan: tenant.plan,
     settings: tenantSettings,
-    theme: resolveSchoolTheme(tenantSettings[SCHOOL_THEME_SETTING_KEY], { customBranding }),
+    theme: preview ? HTS_PREVIEW_BRAND.theme : resolveSchoolTheme(tenantSettings[SCHOOL_THEME_SETTING_KEY], { customBranding }),
   } : null;
 
   // A dark theme kit (Kódigo) opens dark for a visitor who has not picked a
   // mode (#762). defaultTheme, never forcedTheme: the mode toggle keeps working
   // and a stored choice still wins.
-  const defaultTheme = defaultThemeFor(tenantInfo?.theme);
+  const theme = preview ? HTS_PREVIEW_BRAND.theme : tenantInfo?.theme;
+  const defaultTheme = preview ? 'light' : defaultThemeFor(theme);
 
   // Product analytics. Renders nothing at all — no script tag, no network —
   // unless a client id is configured AND the environment is one we track
@@ -176,7 +183,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <head>
-        <TenantCssVarsServer theme={tenantInfo?.theme} />
+        <TenantCssVarsServer theme={theme} />
       </head>
       <body className="antialiased">
         <NextIntlClientProvider messages={messages}>

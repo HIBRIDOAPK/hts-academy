@@ -21,6 +21,9 @@ import { ActivityFeed, type ActivityEvent } from '@/components/admin/dashboard/a
 import { ShareSchool } from '@/components/admin/dashboard/share-school'
 import { DraftsNudge } from '@/components/admin/dashboard/drafts-nudge'
 import { PlanFooter } from '@/components/admin/dashboard/plan-footer'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { isAiDisabled } from '@/lib/ai/availability'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 
 const DAY_MS = 86_400_000
 /**
@@ -40,10 +43,20 @@ function checked<T extends { error: { message: string } | null }>(label: string,
 
 export default async function AdminDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>
+  searchParams?: Promise<{ vista?: string }>
 }) {
   const { locale } = await params
+  if (isHtsPrivatePreview()) {
+    if ((await getActiveMemberRole()) !== 'admin') redirect(`/${locale}/dashboard`)
+    const query = await searchParams
+    if (query?.vista !== 'completa') {
+      const { HtsQuickDashboard } = await import('@/components/hts/quick-dashboard')
+      return <HtsQuickDashboard locale={locale} />
+    }
+  }
   const t = await getTranslations('dashboard.admin.main')
   const supabase = createAdminClient()
 
@@ -169,7 +182,7 @@ export default async function AdminDashboardPage({
     supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
     getUiState(userId),
     getSchoolJoinUrl(),
-    getTenantAiEnabled(),
+    isAiDisabled() ? Promise.resolve(false) : getTenantAiEnabled(),
   ])
 
   const totalUsers = checked('members count', members).count
@@ -347,6 +360,7 @@ export default async function AdminDashboardPage({
   return (
     <div className="space-y-6 p-6 lg:p-8" data-testid="admin-dashboard">
       <DashboardHeader firstName={firstName} schoolName={schoolName} />
+      {isHtsPrivatePreview() && <Link href={`/${locale}/dashboard/admin`} prefetch={false} className="text-sm underline">{locale === "es" ? "Volver a la vista rápida" : "Back to quick view"}</Link>}
 
       {/* Guided Tour (client component) */}
       <AdminDashboardTour
@@ -355,9 +369,9 @@ export default async function AdminDashboardPage({
         toursEnabled={areToursEnabled(uiState)}
       />
 
-      {!aiEnabled && <AiKeyBanner />}
+      {!isAiDisabled() && !aiEnabled && <AiKeyBanner />}
 
-      {(totalCourses ?? 0) === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
+      {!isAiDisabled() && (totalCourses ?? 0) === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
 
       {/* Open work comes first: it is the reason an admin opens this page */}
       <NeedsAttention items={attentionItems} hadError={attentionError} />
@@ -482,7 +496,7 @@ export default async function AdminDashboardPage({
         </aside>
       </div>
 
-      <PlanFooter
+      {!isHtsPrivatePreview() && <PlanFooter
         planName={platformPlan?.name || 'Free'}
         planSlug={planSlug}
         courses={totalCourses || 0}
@@ -490,7 +504,7 @@ export default async function AdminDashboardPage({
         maxCourses={unlimitedByMode ? -1 : (planLimits?.max_courses ?? -1)}
         maxStudents={unlimitedByMode ? -1 : (planLimits?.max_students ?? -1)}
         lifecycleApplies={subscriptionLifecycleApplies(billingMode)}
-      />
+      />}
     </div>
   )
 }

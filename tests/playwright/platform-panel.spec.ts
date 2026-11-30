@@ -240,18 +240,16 @@ test.describe('Platform Billing', () => {
 
     // Navigate to Confirmed tab
     await page.getByTestId('billing-tab-confirmed').click()
-    await page.waitForLoadState('networkidle')
     await expect(page.getByTestId('billing-tab-confirmed')).toHaveAttribute('data-active', 'true')
 
     // Navigate to All tab
     await page.getByTestId('billing-tab-all').click()
-    await page.waitForLoadState('networkidle')
     await expect(page.getByTestId('billing-tab-all')).toHaveAttribute('data-active', 'true')
   })
 
   test('All tab shows all requests', async ({ page }) => {
     await page.getByTestId('billing-tab-all').click()
-    await page.waitForLoadState('networkidle')
+    await expect(page.getByTestId('billing-tab-all')).toHaveAttribute('data-active', 'true')
     // Table loads (even if empty, the table element exists)
     await expect(page.getByTestId('billing-requests-table')).toBeVisible()
   })

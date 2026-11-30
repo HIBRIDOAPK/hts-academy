@@ -188,22 +188,39 @@ export default async function JoinSchoolPage({
   const memberOfNothing = (otherMemberships ?? []).length === 0
   const wantsToPay = destination.startsWith('/checkout')
 
+  const privatePreview = process.env.HTS_PRIVATE_PREVIEW === 'true'
   let hasInvitation = false
-  if (!memberOfNothing && !wantsToPay) {
+  if (privatePreview || (!memberOfNothing && !wantsToPay)) {
     const sessionUser = await getSessionUser()
     if (sessionUser) {
       // Admin client: `tenant_invitations` is not readable by someone who is
       // not yet a member. Needs the token AND the invited email.
       hasInvitation = await hasValidInvitation({
         admin: createAdminClient(),
-        user: { id: sessionUser.id, email: sessionUser.email },
+        user: { id: sessionUser.id, email: sessionUser.email, email_confirmed_at: sessionUser.email_confirmed_at },
         tenantId,
         inviteToken,
       })
     }
   }
 
-  const autoJoin = memberOfNothing || wantsToPay || hasInvitation
+  if (privatePreview && !hasInvitation) {
+    return (
+      <div className="container mx-auto py-12 max-w-md">
+        <Card data-testid="join-school-invitation-required">
+          <CardHeader>
+            <CardTitle>{t('privateTitle')}</CardTitle>
+            <CardDescription>{t('privateBody')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/"><Button variant="outline">{t('returnHome')}</Button></Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const autoJoin = privatePreview ? hasInvitation : memberOfNothing || wantsToPay || hasInvitation
 
   const body = (
     <div className="container mx-auto py-12 max-w-2xl">

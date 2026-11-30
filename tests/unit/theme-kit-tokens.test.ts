@@ -60,16 +60,17 @@ const rootBlock = ruleBody(globals, ':root')
 describe('next/font declarations (lib/themes/fonts.ts)', () => {
   it('declares every kit family exactly once, with the variable the kit maps', () => {
     for (const [family, variable] of Object.entries(KIT_FONT_VARIABLES)) {
-      const matches = fontDeclarations.filter((d) => d.loader === family.replace(/ /g, '_'))
+      const matches = fontDeclarations.filter((d) => d.loader === 'localFont' && d.options.includes(`variable: '${variable}'`))
       expect(matches, family).toHaveLength(1)
       expect(matches[0].options, family).toContain(`variable: '${variable}'`)
+      expect(matches[0].options, family).toMatch(/@fontsource-variable\/.*\.woff2/)
     }
   })
 
   it('preloads only the platform defaults', () => {
-    for (const { loader, options } of fontDeclarations) {
+    for (const { name, options } of fontDeclarations) {
       const preloaded = !/preload:\s*false/.test(options)
-      expect(preloaded, loader).toBe(loader === 'Noto_Sans' || loader === 'Geist_Mono')
+      expect(preloaded, name).toBe(name === 'notoSans' || name === 'geistMono')
     }
   })
 
@@ -310,12 +311,13 @@ describe('muted helper text (#773)', () => {
 
 describe('Kódigo dark default wiring (app/[locale]/layout.tsx)', () => {
   it('passes the plan-resolved theme through defaultThemeFor and never forces a theme', () => {
-    expect(layoutSource).toContain('const defaultTheme = defaultThemeFor(tenantInfo?.theme);')
+    expect(layoutSource).toContain('const theme = preview ? HTS_PREVIEW_BRAND.theme : tenantInfo?.theme;')
+    expect(layoutSource).toContain("const defaultTheme = preview ? 'light' : defaultThemeFor(theme);")
     expect(layoutSource).toContain('defaultTheme={defaultTheme}')
     expect(layoutSource).not.toMatch(/\bforcedTheme\s*=/)
     // tenantInfo.theme is the stored kit resolved against custom_branding (#763).
-    expect(layoutSource).toContain('theme: resolveSchoolTheme(')
-    expect(layoutSource).toMatch(/theme: resolveSchoolTheme\([^)]*\{ customBranding \}\)/)
+    expect(layoutSource).toContain('theme: preview ? HTS_PREVIEW_BRAND.theme : resolveSchoolTheme(')
+    expect(layoutSource).toMatch(/theme: preview \? HTS_PREVIEW_BRAND\.theme : resolveSchoolTheme\([^)]*\{ customBranding \}\)/)
   })
 })
 

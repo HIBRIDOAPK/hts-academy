@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   IconCurrencyDollar,
@@ -12,7 +12,7 @@ import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
 import { TransactionsTable } from '@/components/admin/transactions-table'
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows'
-import { netOfRefunds } from '@/lib/payments/payouts-owed'
+import { formatTransactionAmount, transactionTotalsByCurrency } from '@/lib/payments/transaction-totals'
 
 export default async function AdminTransactionsPage({
   params,
@@ -29,6 +29,8 @@ export default async function AdminTransactionsPage({
     redirect('/auth/login')
   }
 
+  if (await getActiveMemberRole() !== 'admin') redirect('/dashboard')
+
   const tenantId = await getCurrentTenantId()
 
   // Every transaction for this tenant, paged and count-verified (#548): the
@@ -39,7 +41,7 @@ export default async function AdminTransactionsPage({
     supabase
       .from('transactions')
       .select(
-        'transaction_id, user_id, amount, refunded_amount, status, payment_method, transaction_date',
+        'transaction_id, user_id, amount, refunded_amount, currency, status, payment_method, transaction_date',
         { count: 'exact' },
       )
       .eq('tenant_id', tenantId)
@@ -68,15 +70,8 @@ export default async function AdminTransactionsPage({
   // Net of refunds (#547): a partially refunded sale keeps status 'successful'
   // and records the slice, so `amount` alone overstates what was kept.
   // `pendingAmount` below needs no such treatment — a pending sale has no refund.
-  const totalRevenue =
-    transactions
-      ?.filter((t) => t.status === 'successful')
-      .reduce((sum, t) => sum + netOfRefunds(t.amount || 0, t.refunded_amount), 0) || 0
-
-  const pendingAmount =
-    transactions
-      ?.filter((t) => t.status === 'pending')
-      .reduce((sum, t) => sum + (t.amount || 0), 0) || 0
+  const totalRevenue = transactionTotalsByCurrency(transactions, 'successful')
+  const pendingAmount = transactionTotalsByCurrency(transactions, 'pending')
 
   const failedCount =
     transactions?.filter((t) => t.status === 'failed').length || 0
@@ -109,7 +104,7 @@ export default async function AdminTransactionsPage({
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t('stats.totalRevenue')}</p>
                   <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-                    {new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(totalRevenue)}
+                    {totalRevenue.length ? totalRevenue.map(([currency, amount]) => <span key={currency ?? 'unknown'} className="block">{formatTransactionAmount(amount, currency, locale)}</span>) : '—'}
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     {t('stats.totalRevenueDesc')}
@@ -128,7 +123,7 @@ export default async function AdminTransactionsPage({
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t('stats.pending')}</p>
                   <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
-                    {new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(pendingAmount)}
+                    {pendingAmount.length ? pendingAmount.map(([currency, amount]) => <span key={currency ?? 'unknown'} className="block">{formatTransactionAmount(amount, currency, locale)}</span>) : '—'}
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     {t('stats.pendingDesc')}
@@ -170,6 +165,7 @@ export default async function AdminTransactionsPage({
                 id: String(tx.transaction_id),
                 userName: usersMap.get(tx.user_id)?.full_name ?? null,
                 amount: Number(tx.amount) || 0,
+                currency: tx.currency ?? null,
                 status: tx.status,
                 method: tx.payment_method ?? null,
                 date: tx.transaction_date,

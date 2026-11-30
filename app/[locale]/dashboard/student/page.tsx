@@ -2,14 +2,14 @@ import { withSlug } from '@/lib/slug'
 import type { ComponentProps } from 'react'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import { WelcomeHero } from '@/components/student/welcome-hero'
 import { StatsCards } from '@/components/student/stats-cards'
 import { CourseProgressCard } from '@/components/student/course-progress-card'
 import { UpcomingExams } from '@/components/student/upcoming-exams'
 import { DueReviewsBanner } from '@/components/student/due-reviews-banner'
 import { RecentActivity } from '@/components/student/recent-activity'
-import { IconRocket, IconSparkles, IconCircleCheck } from '@tabler/icons-react'
+import { IconRocket, IconSparkles, IconCircleCheck, IconExternalLink } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/components/dashboard/page-shell'
 import Link from 'next/link'
@@ -23,6 +23,7 @@ import { getLessonCompletions } from '@lms/core'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { fetchAccessibleCourseIds } from '@/lib/services/course-access'
 import { isTourCompleted, areToursEnabled, isChecklistDismissed, checklistStateKey } from '@/lib/ui-state-keys'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface DashboardEnrollmentRow {
   course: {
@@ -136,6 +137,8 @@ export default async function StudentDashboard() {
   ])
   const t = await getTranslations('dashboard.student')
   const tCommon = await getTranslations('common')
+  const preview = isHtsPrivatePreview()
+  const isSpanishPreview = preview && (await getLocale()) === 'es'
 
   const coursesInProgress = data.courses.filter(c => c.progress < 100)
   const coursesCompleted = data.courses.filter(c => c.progress === 100)
@@ -264,6 +267,20 @@ export default async function StudentDashboard() {
             <MiniLeaderboard />
             <UpcomingExams exams={data.upcomingExams} />
             <RecentActivity submissions={data.examSubmissions} />
+            {preview && (
+              <section className="space-y-3 rounded-card border border-border bg-card p-4">
+                <h2 className="text-sm font-semibold">
+                  {isSpanishPreview ? 'Recursos externos' : 'External resources'}
+                </h2>
+                <a
+                  href={isSpanishPreview ? 'https://elearning.hikvision.com/americas/?language=es' : 'https://elearning.hikvision.com/americas/'}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-brand-text underline underline-offset-4"
+                >
+                  Hikvision eLearning
+                  <IconExternalLink size={16} aria-hidden="true" />
+                </a>
+              </section>
+            )}
           </div>
         </div>
 

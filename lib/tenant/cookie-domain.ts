@@ -8,7 +8,7 @@
  */
 export function cookieDomainForHost(host: string | null | undefined): string | undefined {
   const platformDomain = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN?.split(':')[0]
-  if (!platformDomain || platformDomain === 'localhost' || platformDomain === '127.0.0.1') {
+  if (!platformDomain || platformDomain === 'localhost' || platformDomain === '127.0.0.1' || platformDomain.endsWith('.workers.dev')) {
     return undefined
   }
   // No host info: keep the historical platform-wide behaviour.

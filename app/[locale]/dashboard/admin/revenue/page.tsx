@@ -1,3 +1,6 @@
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
+import { redirect } from 'next/navigation'
 import { getRevenueOverview } from '@/app/actions/admin/revenue'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/currency'
@@ -10,6 +13,11 @@ import {
 } from '@tabler/icons-react'
 
 export default async function RevenuePage() {
+  if (isHtsPrivatePreview()) {
+    if ((await getActiveMemberRole()) !== 'admin') redirect('/es/dashboard')
+    const { HtsPaymentsOverview } = await import('@/components/hts/payments-overview')
+    return <HtsPaymentsOverview />
+  }
   const t = await getTranslations('dashboard.admin.revenue')
   const tBreadcrumbs = await getTranslations('dashboard.admin.breadcrumbs')
   const locale = await getLocale()

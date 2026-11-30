@@ -1,5 +1,8 @@
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getUserRole, getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { getTranslations } from 'next-intl/server'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
 import { getAllSettingsByCategory, getSolanaWallet, getBinancePersonalStatus } from '@/app/actions/admin/settings'
@@ -7,10 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import GeneralSettingsForm from '@/components/admin/general-settings-form'
 import EmailSettingsForm from '@/components/admin/email-settings-form'
-import PaymentSettingsForm from '@/components/admin/payment-settings-form'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
-import { syncConnectAccountStatus } from '@/lib/stripe-connect'
 import EnrollmentSettingsForm from '@/components/admin/enrollment-settings-form'
 import { ToursToggle } from '@/components/shared/tours-toggle'
 import { DeleteAccountCard } from '@/components/shared/delete-account-card'
@@ -21,12 +22,11 @@ import { MailerStatusRow } from '@/components/admin/mailer-status-row'
 import { countPreviewLessons } from '@/lib/settings/free-preview'
 import { normalizeCountry } from '@/lib/countries'
 import { ChallengeSettingsForm } from '@/components/challenges/challenge-settings-form'
-import { ChallengeLinksList } from '@/components/challenges/challenge-links-list'
 
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>
+  searchParams: Promise<{ tab?: string; vista?: string }>
 }) {
   const t = await getTranslations('dashboard.admin.settings')
   const tBreadcrumbs = await getTranslations('dashboard.admin.breadcrumbs')
@@ -36,6 +36,22 @@ export default async function SettingsPage({
   if (role !== 'admin') {
     redirect('/dashboard/admin')
   }
+
+  // In the private installation, only load the selected tab. Other installations
+  // retain the original client-side tabs and provider onboarding behavior.
+  const privatePreview = isHtsPrivatePreview()
+  const { tab, vista } = await searchParams
+  if (privatePreview && tab === 'payment' && vista !== 'avanzada') {
+    if ((await getActiveMemberRole()) !== 'admin') redirect('/es/dashboard')
+    const { HtsManualPaymentSettings } = await import('@/components/hts/manual-payment-settings')
+    return <HtsManualPaymentSettings />
+  }
+  const validTabs = ['general', 'email', 'payment', 'enrollment'] as const
+  const defaultTab = validTabs.find((item) => item === tab) ?? 'general'
+  const showPayment = !privatePreview || defaultTab === 'payment'
+  const showEnrollment = !privatePreview || defaultTab === 'enrollment'
+  const showGeneral = !privatePreview || defaultTab === 'general'
+  const showEmail = !privatePreview || defaultTab === 'email'
 
   // Fetch all settings grouped by category
   const result = await getAllSettingsByCategory()
@@ -58,12 +74,12 @@ export default async function SettingsPage({
   const settings = result.data
 
   // Fetch the tenant's Solana receiving wallet (non-blocking — empty if unset)
-  const solanaWallet = await getSolanaWallet().catch(() => null)
+  const solanaWallet = showPayment ? await getSolanaWallet().catch(() => null) : null
   const solanaWalletAddress = solanaWallet?.data?.wallet_address || ''
 
   // Binance Pay (personal account) status — Pay ID + whether credentials are
   // stored. Secrets are never fetched (#482).
-  const binancePersonal = await getBinancePersonalStatus().catch(() => null)
+  const binancePersonal = showPayment ? await getBinancePersonalStatus().catch(() => null) : null
 
   // Stripe Connect status for the payment tab card (#434)
   const tenantId = await getCurrentTenantId()
@@ -82,7 +98,8 @@ export default async function SettingsPage({
   // While Express onboarding is incomplete, pull live status from Stripe so
   // the card is fresh right after the admin returns from the hosted flow
   // (webhook lag / local dev without webhooks). Falls back to DB state (#439).
-  if (stripeAccountId && !connectStatus.chargesEnabled) {
+  if (!privatePreview && stripeAccountId && !connectStatus.chargesEnabled) {
+    const { syncConnectAccountStatus } = await import('@/lib/stripe-connect')
     connectStatus = (await syncConnectAccountStatus(tenantId, stripeAccountId)) ?? connectStatus
   }
 
@@ -93,17 +110,26 @@ export default async function SettingsPage({
   // How many lessons the #797 backfill (and any teacher opt-in) made public —
   // shown next to the free-preview switch so an admin can see what turning it
   // off actually affects (#799).
-  const previewLessonCount = await countPreviewLessons(tenantId)
-
-  // Deep link support: /dashboard/admin/settings?tab=payment
-  const { tab } = await searchParams
-  const validTabs = ['general', 'email', 'payment', 'enrollment']
-  const defaultTab = tab && validTabs.includes(tab) ? tab : 'general'
+  const previewLessonCount = showEnrollment ? await countPreviewLessons(tenantId) : 0
+  const PaymentSettingsForm = showPayment
+    ? (await import('@/components/admin/payment-settings-form')).default
+    : null
+  const ChallengeLinksList = showEnrollment
+    ? (await import('@/components/challenges/challenge-links-list')).ChallengeLinksList
+    : null
 
   // Personal (per-user) UI preferences — distinct from the tenant-wide settings
   // in the tabs above (#452). Absent user id just falls back to tours-enabled.
   const userId = await getCurrentUserId()
   const uiState = userId ? await getUiState(userId) : {}
+
+  // The private view uses ordinary navigation, not an unregistered ARIA tab.
+  const SettingsTabs = ({ children }: { children: ReactNode }) => privatePreview
+    ? <div className="space-y-6">{children}</div>
+    : <Tabs key={defaultTab} defaultValue={defaultTab} className="space-y-6">{children}</Tabs>
+  const SettingsPanel = ({ value, children }: { value: string; children: ReactNode }) => privatePreview
+    ? <section>{children}</section>
+    : <TabsContent value={value}>{children}</TabsContent>
 
   return (
     <div className="min-h-screen bg-background" data-testid="settings-page">
@@ -126,16 +152,31 @@ export default async function SettingsPage({
       <main className="mx-auto container px-4 py-6 sm:px-6 lg:px-8">
         <div className="space-y-6">
           {/* Tabbed Settings Interface */}
-          <Tabs defaultValue={defaultTab} className="space-y-6">
-            <TabsList className="flex w-full overflow-x-auto lg:w-auto">
+          {privatePreview && (
+            <nav aria-label={t('title')} className="flex flex-wrap gap-2">
+              {validTabs.map((item) => (
+                <Link
+                  key={item}
+                  href={`?tab=${item}`}
+                  prefetch={false}
+                  aria-current={defaultTab === item ? 'page' : undefined}
+                  className={`rounded-md border px-3 py-2 text-sm ${defaultTab === item ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:text-foreground'}`}
+                >
+                  {t(`tabs.${item}`)}
+                </Link>
+              ))}
+            </nav>
+          )}
+          <SettingsTabs>
+            {!privatePreview && <TabsList className="flex w-full overflow-x-auto lg:w-auto">
               <TabsTrigger value="general">{t('tabs.general')}</TabsTrigger>
               <TabsTrigger value="email">{t('tabs.email')}</TabsTrigger>
               <TabsTrigger value="payment">{t('tabs.payment')}</TabsTrigger>
               <TabsTrigger value="enrollment">{t('tabs.enrollment')}</TabsTrigger>
-            </TabsList>
+            </TabsList>}
 
             {/* General Settings */}
-            <TabsContent value="general">
+            {showGeneral && <SettingsPanel value="general">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.general.title')}</CardTitle>
@@ -151,10 +192,10 @@ export default async function SettingsPage({
                   />
                 </CardContent>
               </Card>
-            </TabsContent>
+            </SettingsPanel>}
 
             {/* Email Settings */}
-            <TabsContent value="email">
+            {showEmail && <SettingsPanel value="email">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.email.title')}</CardTitle>
@@ -167,10 +208,10 @@ export default async function SettingsPage({
                   <EmailSettingsForm settings={settings.email || {}} />
                 </CardContent>
               </Card>
-            </TabsContent>
+            </SettingsPanel>}
 
             {/* Payment Settings */}
-            <TabsContent value="payment">
+            {PaymentSettingsForm && <SettingsPanel value="payment">
               {/*
                 Connect status, the Solana wallet and the Binance credentials
                 used to be a page-level banner plus two trailing cards, each
@@ -203,10 +244,10 @@ export default async function SettingsPage({
                   />
                 </CardContent>
               </Card>
-            </TabsContent>
+            </SettingsPanel>}
 
             {/* Enrollment Settings */}
-            <TabsContent value="enrollment">
+            {showEnrollment && <SettingsPanel value="enrollment">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.enrollment.title')}</CardTitle>
@@ -228,12 +269,12 @@ export default async function SettingsPage({
                   <ChallengeSettingsForm settings={settings.challenges || {}} />
                   <div className="space-y-2">
                     <h3 className="text-sm font-medium">{tChallenges('links.title')}</h3>
-                    <ChallengeLinksList />
+                    {ChallengeLinksList && <ChallengeLinksList />}
                   </div>
                 </CardContent>
               </Card>
-            </TabsContent>
-          </Tabs>
+            </SettingsPanel>}
+          </SettingsTabs>
 
           {/* Personal preferences — per-user, kept visually separate from the
               tenant-wide settings tabs above (#452). */}

@@ -12,6 +12,10 @@ import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
 import { fetchAuthEmails } from '@/lib/supabase/auth-emails'
 import { getSchoolJoinUrl } from '@/app/actions/admin/invitations'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
+import { admissionsEnabled } from '@/lib/hts/admissions'
+import Link from 'next/link'
 
 export default async function AdminUsersPage() {
   const t = await getTranslations('dashboard.admin.users')
@@ -22,6 +26,9 @@ export default async function AdminUsersPage() {
   if (!userId) {
     redirect('/auth/login')
   }
+
+  const privatePreview = isHtsPrivatePreview()
+  if (privatePreview && (await getActiveMemberRole()) !== 'admin') redirect('/dashboard')
 
   const tenantId = await getCurrentTenantId()
 
@@ -37,7 +44,7 @@ export default async function AdminUsersPage() {
 
   // Parallelize: profiles, enrollments, and joinUrl are independent
   const adminClient = createAdminClient()
-  const [{ data: rawProfiles }, { data: enrollments }, joinUrl] = await Promise.all([
+  const [{ data: rawProfiles }, { data: enrollments }, joinUrl, emailMap] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, created_at, deactivated_at')
@@ -48,10 +55,10 @@ export default async function AdminUsersPage() {
       .select('user_id')
       .eq('tenant_id', tenantId),
     getSchoolJoinUrl(),
+    fetchAuthEmails(adminClient, memberUserIds),
   ])
 
-  // Get emails from auth.users via one batched listUsers sweep (not N getUserById calls)
-  const emailMap = await fetchAuthEmails(adminClient, (rawProfiles || []).map((p) => p.id))
+  // The email sweep now overlaps profile and enrollment reads. Only emails for tenant members are retained.
   const profiles = (rawProfiles || []).map((p) => ({ ...p, email: emailMap.get(p.id) || '' }))
 
   // Build roles map from tenant_users (authoritative for this tenant)
@@ -85,7 +92,10 @@ export default async function AdminUsersPage() {
           <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{t('description')}</p>
         </div>
-        <InviteUserDialog joinUrl={joinUrl} />
+        <div className="flex flex-wrap items-center gap-3">
+          {admissionsEnabled() && <Link href="/es/dashboard/admin/solicitudes" prefetch={false} className="text-sm underline">Solicitudes de admisión</Link>}
+          <InviteUserDialog joinUrl={joinUrl} privatePreview={privatePreview} />
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

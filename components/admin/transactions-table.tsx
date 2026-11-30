@@ -30,11 +30,13 @@ import {
 } from '@/components/niko-table/components/data-table-empty-state'
 import type { DataTableColumnDef } from '@/components/niko-table/types'
 import { IconCheck, IconClock, IconCurrencyDollar, IconX } from '@tabler/icons-react'
+import { formatTransactionAmount } from '@/lib/payments/transaction-totals'
 
 export interface TransactionRow {
   id: string
   userName: string | null
   amount: number
+  currency: string | null
   status: string
   method: string | null
   date: string
@@ -83,11 +85,6 @@ export function TransactionsTable({ transactions }: { transactions: TransactionR
     [t],
   )
 
-  const currency = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }),
-    [locale],
-  )
-
   const columns = useMemo<DataTableColumnDef<(typeof rows)[number]>[]>(
     () => [
       {
@@ -121,7 +118,7 @@ export function TransactionsTable({ transactions }: { transactions: TransactionR
         header: sortHeader,
         meta: { label: t('table.headers.amount'), variant: 'number' },
         cell: ({ row }) => (
-          <span className="font-semibold tabular-nums">{currency.format(row.original.amount)}</span>
+          <span className="font-semibold tabular-nums">{formatTransactionAmount(row.original.amount, row.original.currency, locale)}</span>
         ),
       },
       {
@@ -171,7 +168,7 @@ export function TransactionsTable({ transactions }: { transactions: TransactionR
         ),
       },
     ],
-    [t, tm, currency, methodLabel, dateLocale, locale],
+    [t, tm, methodLabel, dateLocale, locale],
   )
 
   const statusOptions = useMemo(() => {

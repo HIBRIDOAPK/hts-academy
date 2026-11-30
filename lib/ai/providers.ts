@@ -28,7 +28,8 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import type { ImageModel, LanguageModel, TranscriptionModel } from 'ai'
 
 import { mergeCaps, inferModelCaps, type ModelCaps } from './capabilities'
-import { AiKeyInvalidError, AiModelUnsupportedError, AiProviderError, classifyProviderError } from './errors'
+import { AiKeyInvalidError, AiModelUnsupportedError, AiNotConfiguredError, AiProviderError, classifyProviderError } from './errors'
+import { isAiDisabled } from './availability'
 import {
   PROVIDER_IDS,
   PROVIDER_KINDS,
@@ -134,6 +135,7 @@ type ProbeOutcome =
   | { kind: 'failed'; reason: 'timeout' | 'network' }
 
 async function probe(url: string, headers: Record<string, string>): Promise<ProbeOutcome> {
+  if (isAiDisabled()) throw new AiNotConfiguredError()
   try {
     const res = await fetch(url, {
       method: 'GET',
@@ -490,6 +492,7 @@ export function getProvider(id: ProviderId): ProviderDef {
 
 /** Builds the provider bound to a tenant's decrypted key. */
 export function createProviderInstance(id: ProviderId, apiKey: string): ProviderInstance {
+  if (isAiDisabled()) throw new AiNotConfiguredError()
   if (!apiKey) throw new AiKeyInvalidError({ providerId: id })
   return PROVIDERS[id].create(apiKey)
 }

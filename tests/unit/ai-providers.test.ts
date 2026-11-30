@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateText } from 'ai'
-import { AiKeyInvalidError, AiModelUnsupportedError, AiProviderError } from '@/lib/ai/errors'
+import { AiKeyInvalidError, AiModelUnsupportedError, AiNotConfiguredError, AiProviderError } from '@/lib/ai/errors'
 import {
   PROVIDERS,
   PROVIDER_IDS,
@@ -35,6 +35,13 @@ function firstCall(): [string, RequestInit & { headers: Record<string, string> }
 }
 
 describe('registry shape', () => {
+  it('blocks provider creation and credential probes in the private HTS preview', async () => {
+    vi.stubEnv('HTS_PRIVATE_PREVIEW', 'true')
+    expect(() => createProviderInstance('openai', KEY)).toThrow(AiNotConfiguredError)
+    await expect(PROVIDERS.openai.validate(KEY)).rejects.toBeInstanceOf(AiNotConfiguredError)
+    await expect(PROVIDERS.openai.listModels(KEY)).rejects.toBeInstanceOf(AiNotConfiguredError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
   it('has exactly the allowlisted providers, each bound to a fixed host', () => {
     expect(Object.keys(PROVIDERS).sort()).toEqual([...PROVIDER_IDS].sort())
     for (const id of PROVIDER_IDS) {

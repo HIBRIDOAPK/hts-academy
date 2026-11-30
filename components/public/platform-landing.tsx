@@ -1,13 +1,13 @@
 import type React from "react"
 import Link from "next/link"
-import { Bricolage_Grotesque } from "next/font/google"
+import localFont from "next/font/local"
 import { getTranslations } from "next-intl/server"
 import { ArrowRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
+const display = localFont({
+  src: "../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2",
+  weight: "200 800",
   display: "swap",
 })
 

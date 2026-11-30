@@ -1,0 +1,44 @@
+name: HTS ensayo academico aislado
+on:
+  push:
+    branches: [hts-alta-privada]
+    paths:
+      - '.github/workflows/hts-academic-rehearsal.yml'
+      - 'scripts/ci/hts-academic-rehearsal.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-academic-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HTS_DISPOSABLE_CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Start disposable local database
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local database configuration
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Rehearse synthetic draft import and exam key isolation
+        run: node scripts/ci/hts-academic-rehearsal.mjs
+      - name: Stop disposable local stack
+        if: always()
+        run: supabase stop --no-backup

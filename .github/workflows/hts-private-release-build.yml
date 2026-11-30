@@ -1,0 +1,60 @@
+name: HTS compilacion de entrega privada
+on:
+  push:
+    branches: [hts-alta-privada]
+    paths: ['.github/workflows/hts-private-release-build.yml', 'scripts/prepare-hts-worker.mjs', 'package.json', 'package-lock.json', 'next.config.ts', 'proxy.ts']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HTS_WORKERS_BUILD: "true"
+      HTS_PRIVATE_PREVIEW: "true"
+      NEXT_PUBLIC_SUPABASE_URL: https://yaygrlfqfkjamlvbdhjq.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY: hts-ci-NOT-A-REAL-KEY
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Instalar dependencias sin scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar herramienta de diagnóstico
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext@1.4.7
+      - name: Inicializar configuración temporal de compilación
+        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-preview --cdn-cache=none --data-cache=none --image-optimization=none
+      - name: Configurar dependencias compatibles con Workers
+        run: node scripts/prepare-hts-worker.mjs --preview
+      - name: Compilar Worker sin publicar ni usar credenciales
+        run: npm run build:vinext
+      - name: Verify preview release configuration and build inventory (not deployable credentials)
+        run: |
+          grep -F 'hts-academy-preview' cloudflare.config.ts
+          grep -F 'workersDev: true' cloudflare.config.ts
+          grep -F 'previewUrls: false' cloudflare.config.ts
+          grep -F "SUPABASE_SERVICE_ROLE_KEY: bindings.secret()" cloudflare.config.ts
+          grep -F "HTS_PRIVATE_PREVIEW: bindings.text('true')" cloudflare.config.ts
+          grep -F 'nodejs_compat' cloudflare.config.ts
+          bundle=.cloudflare/output/v1/workers/default/bundle
+          test -d "$bundle"
+          bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
+          test "$bytes" -gt 0
+          test "$bytes" -le 67108864
+          gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
+          printf 'commit=%s\nworker=hts-academy-preview\nmode=private\ncredentials=synthetic-only\nbytes=%s\nestimated_gzip_bytes=%s\n' "$GITHUB_SHA" "$bytes" "$gzip_bytes" | tee hts-worker-release-report.txt
+          find .cloudflare/output/v1 -maxdepth 4 -type d | sort | tee -a hts-worker-release-report.txt
+          echo "This run is compile-only. Never deploy the synthetic-key build."
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: hts-private-release-report
+          path: hts-worker-release-report.txt
+          if-no-files-found: error
+          retention-days: 7

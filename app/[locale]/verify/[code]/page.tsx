@@ -16,6 +16,8 @@ import { getSeoContext, ogImageUrl } from '@/lib/seo'
 import { resolveCertificateDesign } from '@/lib/certificates/default-design'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
 
+export const dynamic = 'force-dynamic'
+
 interface PageProps {
     params: Promise<{ code: string; locale: string }>
 }
@@ -30,6 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         .select(`
       issued_at,
       revoked_at,
+      expires_at,
       credential_json,
       profiles!certificates_user_id_fkey(full_name),
       courses(title),
@@ -38,16 +41,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         .eq('verification_code', code)
         .single()
 
-    if (!certificate || certificate.revoked_at) {
+    if (!certificate || certificate.revoked_at || (certificate.expires_at && new Date(certificate.expires_at).getTime() <= Date.now())) {
         return { title: t('verify.notFoundTitle'), robots: { index: false, follow: false } }
     }
 
     const { siteName } = await getSeoContext()
     const credentialJson = certificate.credential_json as
-        | { credentialSubject?: { achievement?: { name?: string } } }
+        | { credentialSubject?: { name?: string; achievement?: { name?: string } } }
         | null
     const student =
-        (certificate.profiles as { full_name?: string } | null)?.full_name || 'Student'
+        credentialJson?.credentialSubject?.name || (certificate.profiles as { full_name?: string } | null)?.full_name || 'Student'
     const course =
         (certificate.courses as { title?: string } | null)?.title ||
         credentialJson?.credentialSubject?.achievement?.name ||
@@ -71,6 +74,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {
         title,
         description,
+        robots: { index: false, follow: false },
         alternates: {
             canonical: `/${locale}/verify/${code}`,
             languages: { en: `/en/verify/${code}`, es: `/es/verify/${code}` },
@@ -133,6 +137,8 @@ export default async function VerificationPage({ params }: PageProps) {
     }
 
     const isRevoked = !!certificate.revoked_at
+    const isExpired = !!certificate.expires_at && new Date(certificate.expires_at).getTime() <= Date.now()
+    const isInvalid = isRevoked || isExpired
     const brand = await getSchoolBrand(certificate.tenant_id)
     const design = resolveCertificateDesign(certificate.certificate_templates?.design_settings, brand.outputs)
     const primaryColor = design.primary
@@ -148,7 +154,7 @@ export default async function VerificationPage({ params }: PageProps) {
         'Course'
     const courseStillExists = !!certificate.courses?.course_id
 
-    const studentName = certificate.profiles?.full_name || 'Student'
+    const studentName = certificate.credential_json?.credentialSubject?.name || certificate.profiles?.full_name || 'Student'
     const issuerName = certificate.certificate_templates?.issuer_name || 'LMS Platform'
     const issuedDate = new Date(certificate.issued_at).toLocaleDateString(dateLocale, {
         year: 'numeric',
@@ -182,11 +188,11 @@ export default async function VerificationPage({ params }: PageProps) {
             <div className="relative max-w-2xl mx-auto px-4 py-12 sm:py-20">
                 {/* Header — verification status */}
                 <header className="text-center mb-12">
-                    {isRevoked ? (
+                    {isInvalid ? (
                         <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-destructive/10 border border-destructive/30 mb-6">
                             <IconShieldX size={18} className="text-destructive" />
                             <span className="text-sm font-medium text-destructive tracking-wide">
-                                {t('certificateRevoked')}
+                                {isRevoked ? t('certificateRevoked') : t('certificateExpired')}
                             </span>
                         </div>
                     ) : (
@@ -199,7 +205,7 @@ export default async function VerificationPage({ params }: PageProps) {
                     )}
 
                     <h1
-                        className={`text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1] mb-3${isRevoked ? '' : ' text-brand-text'}`}
+                        className={`text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.1] mb-3${isInvalid ? '' : ' text-brand-text'}`}
                     >
                         {studentName}
                     </h1>
@@ -271,10 +277,10 @@ export default async function VerificationPage({ params }: PageProps) {
                                         </p>
                                     </div>
                                     <div className="mt-4">
-                                        {isRevoked ? (
+                                        {isInvalid ? (
                                             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-destructive/10">
                                                 <IconX size={14} className="text-destructive" />
-                                                <span className="text-xs font-medium text-destructive">{t('revoked')}</span>
+                                                <span className="text-xs font-medium text-destructive">{isRevoked ? t('revoked') : t('expired')}</span>
                                             </div>
                                         ) : (
                                             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success/10">
@@ -291,7 +297,7 @@ export default async function VerificationPage({ params }: PageProps) {
 
                 {/* Actions */}
                 <div className="mt-6 flex flex-col sm:flex-row gap-3">
-                    <a
+                    {!isInvalid && <a
                         href={certificate.pdf_url || `/api/certificates/view/${certificate.verification_code}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -301,7 +307,7 @@ export default async function VerificationPage({ params }: PageProps) {
                             <IconDownload size={16} />
                             {certificate.pdf_url ? t('downloadPdf') : t('viewCertificate')}
                         </Button>
-                    </a>
+                    </a>}
                     {courseStillExists && (
                         <Link
                             href={`/dashboard/student/courses/${withSlug(certificate.courses!.course_id, certificate.courses!.title)}`}

@@ -1,0 +1,59 @@
+name: HTS admisiones SQL aislado
+on:
+  push:
+    branches: [hts-admisiones-pruebas, hts-alta-privada]
+    paths:
+      - '.github/workflows/hts-admissions-sql.yml'
+      - 'scripts/ci/hts-admissions-sql-test.sql'
+      - 'docs/hts-admissions-schema.sql'
+      - 'supabase/migrations/*_hts_admissions.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-admissions-sql-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Generate or verify official migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration new --help
+          shopt -s nullglob
+          migrations=(supabase/migrations/*_hts_admissions.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            supabase migration new hts_admissions
+            migrations=(supabase/migrations/*_hts_admissions.sql)
+            test "${#migrations[@]}" -eq 1
+            cp docs/hts-admissions-schema.sql "${migrations[0]}"
+          fi
+          test "${#migrations[@]}" -eq 1
+          cmp docs/hts-admissions-schema.sql "${migrations[0]}"
+          printf 'GENERATED_MIGRATION=%s\n' "${migrations[0]}"
+          sha256sum "${migrations[0]}"
+          mkdir -p migration-artifact
+          cp "${migrations[0]}" migration-artifact/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hts-admissions-migration
+          path: migration-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Start disposable local Supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify RLS, grants, submissions and approval constraints
+        run: psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f scripts/ci/hts-admissions-sql-test.sql
+      - name: Stop local stack
+        if: always()
+        run: supabase stop --no-backup

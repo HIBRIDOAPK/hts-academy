@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ImageModel, LanguageModel } from 'ai'
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isAiDisabled } from './availability'
 
 import { decryptKey, encryptKey, getActiveKeyVersion, needsReencrypt, ByokCryptoError } from './byok/crypto'
 import { inferModelCaps, mergeCaps, missingCaps, type Cap, type ModelCaps } from './capabilities'
@@ -391,6 +392,7 @@ export function createTenantAi(tenantId: string, opts: TenantAiOptions = {}): Te
     courseId?: string | number,
     knownTutor?: GetModelOptions['courseTutor'],
   ): Promise<Choice> {
+    if (isAiDisabled()) throw new AiNotConfiguredError('no_key', { feature })
     const chain = featureChain(feature)
     const wantsCourseTutor = courseId !== undefined && chain.includes('aristotle')
     // Independent reads: start both before awaiting either.

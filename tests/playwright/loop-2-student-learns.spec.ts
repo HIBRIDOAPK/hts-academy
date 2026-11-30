@@ -31,6 +31,7 @@
  */
 import { test, expect, type Page } from './utils/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { withSlug } from '../../lib/slug'
 import { TENANT_BASE, LOCALE } from './utils/constants'
 import { getServiceRoleClient, CODE_ACADEMY_TENANT } from './utils/seed-state'
 
@@ -51,6 +52,7 @@ const STUDENT = {
 /*  Fixture ids (filled by beforeAll)                                  */
 /* ------------------------------------------------------------------ */
 let courseId: number
+const courseTitle = `${FIXTURE_PREFIX} — Public Link Course ${RUN}`
 let lessonIds: number[] = []
 let exerciseId: number
 let examId: number
@@ -99,7 +101,7 @@ test.beforeAll(async () => {
     await admin
       .from('courses')
       .insert({
-        title: `${FIXTURE_PREFIX} — Public Link Course ${RUN}`,
+        title: courseTitle,
         description: 'Seeded by loop-2-student-learns.spec.ts. Safe to delete.',
         status: 'published',
         author_id: CREATOR_ID,
@@ -314,15 +316,14 @@ async function domClick(page: Page, testIdOrLocator: string | ReturnType<Page['l
 }
 
 async function completeCurrentLesson(page: Page) {
-  const toggle = page.getByTestId('lesson-complete-toggle')
-  // On the production build the app router briefly keeps the outgoing lesson
-  // tree mounted while the next one streams in, so two toggles can exist for
-  // a moment. Wait for exactly one — clicking both would complete and then
-  // un-complete the lesson.
+  // The streaming router can keep the old, hidden lesson tree mounted.
+  // Require exactly one visible completion control; never click the hidden
+  // copy or arbitrarily pick the first of two visible controls.
+  const toggle = page.getByTestId('lesson-complete-toggle').filter({ visible: true })
   await expect(toggle).toHaveCount(1, { timeout: 30_000 })
   await expect(toggle).toBeVisible({ timeout: 30_000 })
   await expect(toggle).toBeEnabled({ timeout: 30_000 })
-  await domClick(page, 'lesson-complete-toggle')
+  await toggle.evaluate((el) => (el as HTMLElement).click())
 }
 
 async function logoutViaMenu(page: Page) {
@@ -376,12 +377,12 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
       const loginLink = page.getByTestId('course-enroll-login')
       await expect(loginLink).toBeVisible({ timeout: 30_000 })
       expect(await loginLink.getAttribute('href')).toContain(
-        encodeURIComponent(`/courses/${courseId}?enroll=1`),
+        encodeURIComponent(`/courses/${withSlug(courseId, courseTitle)}?enroll=1`),
       )
 
       await domClick(page, 'course-enroll-cta')
       await page.waitForURL(/\/auth\/sign-up\?/, { timeout: 30_000 })
-      expect(new URL(page.url()).searchParams.get('next')).toBe(`/courses/${courseId}?enroll=1`)
+      expect(new URL(page.url()).searchParams.get('next')).toBe(`/courses/${withSlug(courseId, courseTitle)}?enroll=1`)
     })
 
     await test.step('sign-up lands on the course as an enrolled member of the school', async () => {

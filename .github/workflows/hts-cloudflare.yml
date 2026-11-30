@@ -1,0 +1,22 @@
+name: HTS compatibilidad Cloudflare
+on:
+  push:
+    branches: [hts-cloudflare-check]
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Instalar dependencias del proyecto
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar vinext para la comprobación
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext
+      - name: Revisar compatibilidad con vinext
+        run: npx --no-install vinext check

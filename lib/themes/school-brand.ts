@@ -18,6 +18,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { hasPlanFeature } from '@/lib/plans/server'
 import { resolveSchoolTheme, SCHOOL_THEME_SETTING_KEY, type StoredKitTheme } from '@/lib/themes/kit'
 import { deriveBrandOutputs, normalizeLogoUrl, type BrandOutputs } from '@/lib/themes/brand-outputs'
+import { HTS_PREVIEW_BRAND, isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 export interface SchoolBrand {
   tenantId: string
@@ -42,6 +43,8 @@ export function platformSchoolBrand(tenantId: string, name = ''): SchoolBrand {
 }
 
 export const getSchoolBrand = cache(async (tenantId: string): Promise<SchoolBrand> => {
+  const preview = isHtsPrivatePreview()
+
   try {
     const admin = createAdminClient()
     const [tenantResult, settingsResult, customBranding] = await Promise.all([
@@ -51,7 +54,7 @@ export const getSchoolBrand = cache(async (tenantId: string): Promise<SchoolBran
         .select('setting_key, setting_value')
         .eq('tenant_id', tenantId)
         .in('setting_key', ['site_name', 'logo_url', SCHOOL_THEME_SETTING_KEY]),
-      hasPlanFeature(tenantId, 'custom_branding'),
+      preview ? false : hasPlanFeature(tenantId, 'custom_branding'),
     ])
     if (tenantResult.error) throw tenantResult.error
     if (settingsResult.error) throw settingsResult.error
@@ -60,11 +63,13 @@ export const getSchoolBrand = cache(async (tenantId: string): Promise<SchoolBran
       (settingsResult.data ?? []).map((row) => [row.setting_key as string, row.setting_value])
     )
     const tenant = tenantResult.data as { name: string | null; logo_url: string | null } | null
-    const theme = resolveSchoolTheme(settings.get(SCHOOL_THEME_SETTING_KEY), { customBranding })
+    const theme = preview
+      ? HTS_PREVIEW_BRAND.theme
+      : resolveSchoolTheme(settings.get(SCHOOL_THEME_SETTING_KEY), { customBranding })
 
     return {
       tenantId,
-      name: settingText(settings.get('site_name')) ?? tenant?.name ?? '',
+      name: preview ? HTS_PREVIEW_BRAND.name : settingText(settings.get('site_name')) ?? tenant?.name ?? '',
       logoUrl: normalizeLogoUrl(settingText(settings.get('logo_url')) ?? tenant?.logo_url),
       theme,
       outputs: deriveBrandOutputs(theme),

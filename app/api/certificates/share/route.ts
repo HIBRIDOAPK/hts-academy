@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentTenantId } from '@/lib/supabase/tenant';
 import { track } from '@/lib/analytics/server';
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
@@ -45,6 +46,8 @@ export async function POST(request: NextRequest) {
                 certificate_id,
                 user_id,
                 share_count,
+                revoked_at,
+                expires_at,
                 course:courses!inner(tenant_id)
             `)
             .eq('certificate_id', certificateId)
@@ -67,6 +70,10 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        if (certificate.revoked_at || (certificate.expires_at && new Date(certificate.expires_at).getTime() <= Date.now())) {
+            return NextResponse.json({ error: 'Certificate is no longer valid' }, { status: 410 });
+        }
+
         // Get IP address
         const ip = request.headers.get('x-forwarded-for') ||
             request.headers.get('x-real-ip') ||
@@ -87,11 +94,14 @@ export async function POST(request: NextRequest) {
             throw shareError;
         }
 
-        // Increment share count
-        await supabase
+        // Only after ownership and tenant authorization, update the protected metric.
+        const { error: countError } = await createAdminClient()
             .from('certificates')
-            .update({ share_count: certificate.share_count + 1 })
-            .eq('certificate_id', certificateId);
+            .update({ share_count: (certificate.share_count ?? 0) + 1 })
+            .eq('certificate_id', certificateId)
+            .eq('user_id', user.id)
+            .eq('tenant_id', tenantId);
+        if (countError) console.error('Certificate share count update failed:', countError.message);
 
         // Sharing is the organic acquisition loop — a credential posted to
         // LinkedIn is a free top-of-funnel touch, and `share_count` alone does

@@ -1,8 +1,8 @@
-name: HTS prueba de compilación Workers
+name: HTS compatibilidad Cloudflare para vista previa
 on:
   push:
-    branches: [hts-verificacion-aislada, hts-cierre-seguro]
-    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
+    branches: [hts-preparacion-lanzamiento, hts-integracion, hts-continuidad-chatgpt, hts-alta-privada]
+    paths: ['.github/workflows/hts-workers-build.yml', 'next.config.ts', 'scripts/prepare-hts-worker.mjs', 'lib/tenant/cookie-domain.ts', 'proxy.ts', 'app/**/auth/**', 'app/**/create-school/**', 'lib/tenant/join-school.ts', 'package.json', 'package-lock.json', 'lib/certificates/**', 'app/api/certificates/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +12,9 @@ jobs:
     timeout-minutes: 20
     env:
       HTS_WORKERS_BUILD: "true"
+      HTS_PRIVATE_PREVIEW: "true"
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY: hts-ci-placeholder
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
       NEXT_PUBLIC_APP_NAME: HTS ACADEMY
@@ -26,39 +29,9 @@ jobs:
       - name: Instalar herramienta de diagnóstico
         run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext@1.4.7
       - name: Inicializar configuración temporal de compilación
-        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-test --cdn-cache=none --data-cache=none --image-optimization=none
+        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-preview --cdn-cache=none --data-cache=none --image-optimization=none
       - name: Configurar dependencias compatibles con Workers
-        run: |
-          mv vite.config.ts vite.generated.ts
-          cat > worker-badge-disabled.mjs <<'EOF'
-          // Workers conserva el PDF y el QR. La insignia PNG requiere módulos nativos.
-          export async function generateAndUploadBadge() {
-            return null;
-          }
-          EOF
-          cat > vite.config.ts <<'EOF'
-          import { createRequire } from "node:module";
-          import { dirname, join } from "node:path";
-          import { defineConfig, mergeConfig, type UserConfigFn } from "vite";
-          import generatedConfig from "./vite.generated";
-
-          const require = createRequire(import.meta.url);
-          const rpcWebSockets = join(dirname(require.resolve("rpc-websockets")), "index.browser.mjs");
-
-          export default defineConfig(async (env) => {
-            const base = typeof generatedConfig === "function"
-              ? await (generatedConfig as UserConfigFn)(env)
-              : await generatedConfig;
-            return mergeConfig(base, {
-              resolve: {
-                alias: [
-                  { find: /^rpc-websockets$/, replacement: rpcWebSockets },
-                  { find: /^\.\/badge-generator$/, replacement: join(import.meta.dirname, "worker-badge-disabled.mjs") },
-                ],
-              },
-            });
-          });
-          EOF
+        run: node scripts/prepare-hts-worker.mjs --smoke
       - name: Compilar Worker sin publicar ni usar credenciales
         run: npm run build:vinext
       - name: Verificar tamaño y respuesta del Worker local
@@ -67,6 +40,9 @@ jobs:
           test -d "$bundle"
           bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
           echo "Worker bundle: $bytes bytes without source maps"
+          gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Estimated compressed modules: $gzip_bytes bytes (diagnostic only)"
+          du -ah "$bundle" | sort -hr | head -20 || true
           test "$bytes" -le 67108864
           npm run start:vinext -- --host 127.0.0.1 --port 8787 --strictPort > worker-preview.log 2>&1 &
           preview=$!
@@ -76,3 +52,40 @@ jobs:
             exit 1
           fi
           grep -Fx 'User-agent: *' robots.txt
+          if ! curl --fail --silent --show-error --max-time 20 http://127.0.0.1:8787/es/auth/login > worker-login.html; then
+            cat worker-preview.log
+            exit 1
+          fi
+          grep -qi 'type="password"' worker-login.html
+          status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-signup-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/auth/sign-up)
+          echo "Signup HTTP: $status"
+          # Accept standard redirect responses, but never a public signup page.
+          case "$status" in 301|302|303|307|308) ;; *) cat worker-preview.log; exit 1 ;; esac
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const header = readFileSync("worker-signup-headers.txt", "utf8").match(/^location:\s*(.+)$/im);
+            if (!header) throw new Error("Signup redirect missing");
+            const url = new URL(header[1].trim(), "http://127.0.0.1:8787");
+            console.log("Signup redirect path:", url.pathname);
+            if (url.origin !== "http://127.0.0.1:8787" || url.pathname !== "/es/auth/login") process.exit(1);
+          '
+          # Follow the redirect and confirm the actual login form is rendered.
+          curl --fail --silent --show-error --max-time 20 -L --max-redirs 3 http://127.0.0.1:8787/es/auth/sign-up > worker-signup-final.html
+          grep -qi 'type="password"' worker-signup-final.html
+          status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-create-school-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/create-school)
+          echo "Create school HTTP: $status"
+          test "$status" = 307
+          grep -Ei '^location: (http://127[.]0[.]0[.]1:8787)?/es/auth/login[[:space:]]*$' worker-create-school-headers.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-workers-diagnostics
+          path: |
+            worker-preview.log
+            worker-login.html
+            worker-signup-headers.txt
+            worker-create-school-headers.txt
+            worker-signup-final.html
+            robots.txt
+          if-no-files-found: ignore
+          retention-days: 7
