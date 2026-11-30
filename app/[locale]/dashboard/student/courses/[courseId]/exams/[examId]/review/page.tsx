@@ -12,7 +12,7 @@ import {
   IconClock,
   IconTrophy,
 } from '@tabler/icons-react'
-import { getCurrentUserId } from '@/lib/supabase/tenant'
+import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { requireCourseAccess } from '@/lib/services/course-access-guard'
 import { withExamAnswerKey } from '@/lib/exams/grading-secrets'
 
@@ -26,6 +26,7 @@ export default async function ExamReviewPage({ params }: PageProps) {
   const t = await getTranslations('examResult')
 
   const userId = await getCurrentUserId()
+  const tenantId = await getCurrentTenantId()
   if (!userId) {
     redirect('/auth/login')
   }
@@ -40,6 +41,7 @@ export default async function ExamReviewPage({ params }: PageProps) {
     .select('exam_id, title, description')
     .eq('exam_id', parseInt(examId))
     .eq('course_id', parseInt(courseId))
+    .eq('tenant_id', tenantId)
     .single()
 
   if (!exam) {
@@ -56,6 +58,7 @@ export default async function ExamReviewPage({ params }: PageProps) {
     `)
     .eq('exam_id', parseInt(examId))
     .eq('student_id', userId)
+    .eq('tenant_id', tenantId)
     .single()
 
   if (!submission) {
