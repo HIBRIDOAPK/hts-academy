@@ -519,15 +519,31 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
         await expect(page.locator('[role="radiogroup"]').first()).toBeVisible({ timeout: 30_000 })
         // true/false renders labels `for="true"|"false"`; multiple choice `for="option-<id>"`.
         const tfLabel = page.locator('label[for="true"]')
+        const question = page.locator('h2').first()
+        const previousQuestion = await question.textContent()
+        let answerLabel: ReturnType<Page['locator']>
         if (await tfLabel.count()) {
           const tfQuestionId = Number(Object.keys(correctAnswers).find((id) => /^(true|false)$/.test(correctAnswers[Number(id)])))
-          await domClick(page, page.locator(`label[for="${correctAnswers[tfQuestionId]}"]`))
+          answerLabel = page.locator(`label[for="${correctAnswers[tfQuestionId]}"]`)
         } else {
           const mcQuestionId = Number(Object.keys(correctAnswers).find((id) => !/^(true|false)$/.test(correctAnswers[Number(id)])))
-          await domClick(page, page.locator(`label[for="option-${correctAnswers[mcQuestionId]}"]`))
+          answerLabel = page.locator(`label[for="option-${correctAnswers[mcQuestionId]}"]`)
         }
-        if (await submit.count()) break
+        // Prove the controlled radio accepted the answer after hydration.
+        await expect.poll(async () => {
+          const radio = answerLabel.locator('[role="radio"]')
+          if (await radio.getAttribute('aria-checked') !== 'true') {
+            await domClick(page, answerLabel)
+          }
+          return radio.getAttribute('aria-checked')
+        }, { timeout: 30_000 }).toBe('true')
+        if (i === Object.keys(correctAnswers).length - 1) {
+          await expect(submit).toBeVisible()
+          break
+        }
+        // Never start the next iteration while React still displays the old question.
         await domClick(page, next)
+        await expect(question).not.toHaveText(previousQuestion ?? '', { timeout: 30_000 })
       }
 
       await expect(submit).toBeVisible({ timeout: 30_000 })

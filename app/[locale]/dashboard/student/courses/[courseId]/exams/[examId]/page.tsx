@@ -63,6 +63,7 @@ export default async function TakeExamPage({ params }: PageProps) {
       )
     `)
     .eq('exam_id', parseInt(examId))
+    .eq('course_id', parseInt(courseId))
     .eq('status', 'published')
     .eq('tenant_id', tenantId)
     .order('sequence', { foreignTable: 'exam_questions', ascending: true, nullsFirst: false })

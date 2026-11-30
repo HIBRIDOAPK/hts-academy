@@ -1,0 +1,87 @@
+name: HTS ensayo de respaldo y recuperacion
+on:
+  push:
+    branches: [hts-recuperacion-chat]
+    paths:
+      - '.github/workflows/hts-recuperacion-chat.yml'
+      - 'scripts/ci/hts-recovery-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-recovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HTS_DISPOSABLE_CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Start disposable Supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local configuration without logging credentials
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Verify object export and restore using private Storage API
+        run: node scripts/ci/hts-recovery-storage.mjs
+      - name: Rehearse application data backup on reconstructed local schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          test "$HTS_DISPOSABLE_CI" = 1
+          mapfile -t containers < <(docker ps --filter name=supabase_db_ --format '{{.Names}}')
+          test "${#containers[@]}" -eq 1
+          db="${containers[0]}"
+          # The runner contains synthetic fixtures only. Rebuild the schema with
+          # official migrations instead of importing platform-managed extensions.
+          docker exec -i "$db" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > source-fingerprint.txt
+          docker exec "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec pg_dump -U supabase_admin -d postgres --data-only --schema=public --schema=auth --schema=storage -Fc' > hts-synthetic.dump
+          test -s hts-synthetic.dump
+          sha256sum hts-synthetic.dump > hts-synthetic.sha256
+          sha256sum -c hts-synthetic.sha256
+          supabase db reset --help
+          supabase db reset --local --no-seed
+          # Select only tables present in the backup. The local schema and
+          # permissions come from migrations. Do not import internal schemas,
+          # extension ownership, cron configuration or managed service DDL.
+          docker exec -i "$db" pg_restore -l < hts-synthetic.dump > dump-list.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          tables=[]
+          for line in Path('dump-list.txt').read_text().splitlines():
+              m=re.match(r'^\d+; \d+ \d+ TABLE DATA (public|auth|storage) ([A-Za-z_][A-Za-z_0-9]*) ',line)
+              if m:
+                  tables.append(f'"{m[1]}"."{m[2]}"')
+          expected=sum(' TABLE DATA ' in line for line in Path('dump-list.txt').read_text().splitlines())
+          assert len(tables)==expected and len(tables)>10, 'Unexpected table-data entries'
+          Path('truncate-local.sql').write_text('TRUNCATE TABLE '+', '.join(tables)+' CASCADE;\n')
+          print(f'Restore will replace data of {len(tables)} local tables.')
+          PY
+          docker exec -i "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 --single-transaction' < truncate-local.sql
+          docker exec -i "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec pg_restore -U supabase_admin --data-only --disable-triggers --exit-on-error --single-transaction -d postgres' < hts-synthetic.dump
+          docker exec -i "$db" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > restored-fingerprint.txt
+          diff -u source-fingerprint.txt restored-fingerprint.txt
+          cat restored-fingerprint.txt
+          echo "PASS: synthetic application data restored after migration-driven reset; selected counts and access controls match."
+      - name: Stop disposable database and remove backup
+        if: always()
+        run: |
+          rm -f hts-synthetic.dump hts-synthetic.sha256 truncate-local.sql dump-list.txt
+          supabase stop --no-backup

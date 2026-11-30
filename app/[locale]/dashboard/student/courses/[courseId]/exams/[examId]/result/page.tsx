@@ -8,7 +8,7 @@ import { IconTrophy, IconCheck, IconX, IconClock, IconMessageChatbot, IconArrowL
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { PageShell } from '@/components/dashboard/page-shell'
-import { getCurrentUserId } from '@/lib/supabase/tenant'
+import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { requireCourseAccess } from '@/lib/services/course-access-guard'
 import { getFormatter, getTranslations } from 'next-intl/server'
 import { describeExamFeedback, parseExamFeedback } from '@/lib/exams/feedback-codes'
@@ -31,6 +31,7 @@ export default async function ExamResultPage({ params }: PageProps) {
     ])
 
     const userId = await getCurrentUserId()
+    const tenantId = await getCurrentTenantId()
     if (!userId) redirect('/auth/login')
 
     // Entitlement gate (#509). Own-submission scoping below already blocks other
@@ -92,6 +93,9 @@ export default async function ExamResultPage({ params }: PageProps) {
         )
     `)
         .eq('exam_id', parseInt(examId))
+        .eq('course_id', parseInt(courseId))
+        .eq('tenant_id', tenantId)
+        .eq('exam_submissions.tenant_id', tenantId)
         .eq('exam_submissions.student_id', userId)
         .single()
 
@@ -122,6 +126,8 @@ export default async function ExamResultPage({ params }: PageProps) {
         .select('certificate_id, verification_code')
         .eq('user_id', userId)
         .eq('course_id', parseInt(courseId))
+        .eq('tenant_id', tenantId)
+        .is('revoked_at', null)
         .maybeSingle()
 
     const score = submission.score ?? submission.exam_scores?.[0]?.score

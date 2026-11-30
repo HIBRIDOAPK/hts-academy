@@ -1,0 +1,154 @@
+name: HTS validacion final roles y Worker
+on:
+  push:
+    branches: [hts-validacion-final-chat, hts-alta-privada]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-final-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  roles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_PLATFORM_DOMAIN: lvh.me:3000
+      NEXT_PUBLIC_APP_URL: http://lvh.me:3000
+      HTS_PRIVATE_PREVIEW: "false"
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      BASE_URL: http://lvh.me:3000
+      E2E_TENANT_BASE_URL: http://code-academy.lvh.me:3000
+      CERTIFICATE_ENCRYPTION_KEY: ci-certificate-key-synthetic
+      AI_KEYS_ENCRYPTION_KEYS: '{"1":"ZTJlLWNpLXN5bnRoZXRpYy1haS1rZXlzLTMyYnl0ZXM="}'
+      AI_KEYS_ACTIVE_VERSION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Resolve local tenant hosts
+        run: echo "127.0.0.1 lvh.me default.lvh.me code-academy.lvh.me qa-manual-sale.lvh.me" | sudo tee -a /etc/hosts
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Start disposable local database
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local database configuration
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Require local database
+        run: |
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Run role isolation, grading and password recovery tests
+        run: npx playwright test tests/playwright/auth-security.spec.ts tests/playwright/admin-course-editor-access.spec.ts tests/playwright/teacher-grading-queue.spec.ts tests/playwright/loop-2-student-learns.spec.ts --project=desktop-chromium --retries=0
+      - name: Reject skipped role and recovery tests
+        run: |
+          node -e 'const r=require("./playwright-report/results.json"); if(r.stats.skipped!==0 || r.stats.unexpected!==0 || r.stats.expected<1) { console.error(r.stats); process.exit(1); } console.log(r.stats)'
+      - name: Stop disposable local database
+        if: always()
+        run: supabase stop --no-backup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-role-recovery-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: error
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HTS_WORKERS_BUILD: "true"
+      HTS_PRIVATE_PREVIEW: "true"
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY: hts-ci-placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Instalar dependencias sin scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Instalar herramienta de diagnóstico
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vinext@1.4.7
+      - name: Inicializar configuración temporal de compilación
+        run: npx --no-install vinext init --platform=cloudflare --name hts-academy-preview --cdn-cache=none --data-cache=none --image-optimization=none
+      - name: Configurar dependencias compatibles con Workers
+        run: node scripts/prepare-hts-worker.mjs --smoke
+      - name: Compilar Worker sin publicar ni usar credenciales
+        run: npm run build:vinext
+      - name: Verificar tamaño y respuesta del Worker local
+        run: |
+          bundle=.cloudflare/output/v1/workers/default/bundle
+          test -d "$bundle"
+          bytes=$(find "$bundle" -type f ! -name '*.map' -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Worker bundle: $bytes bytes without source maps"
+          gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
+          echo "Estimated compressed modules: $gzip_bytes bytes (diagnostic only)"
+          du -ah "$bundle" | sort -hr | head -20 || true
+          test "$bytes" -le 67108864
+          npm run start:vinext -- --host 127.0.0.1 --port 8787 --strictPort > worker-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8787/robots.txt > robots.txt; then
+            cat worker-preview.log
+            exit 1
+          fi
+          grep -Fx 'User-agent: *' robots.txt
+          if ! curl --fail --silent --show-error --max-time 20 http://127.0.0.1:8787/es/auth/login > worker-login.html; then
+            cat worker-preview.log
+            exit 1
+          fi
+          grep -qi 'type="password"' worker-login.html
+          status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-signup-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/auth/sign-up)
+          echo "Signup HTTP: $status"
+          # Accept standard redirect responses, but never a public signup page.
+          case "$status" in 301|302|303|307|308) ;; *) cat worker-preview.log; exit 1 ;; esac
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const header = readFileSync("worker-signup-headers.txt", "utf8").match(/^location:\s*(.+)$/im);
+            if (!header) throw new Error("Signup redirect missing");
+            const url = new URL(header[1].trim(), "http://127.0.0.1:8787");
+            console.log("Signup redirect path:", url.pathname);
+            if (url.origin !== "http://127.0.0.1:8787" || url.pathname !== "/es/auth/login") process.exit(1);
+          '
+          # Follow the redirect and confirm the actual login form is rendered.
+          curl --fail --silent --show-error --max-time 20 -L --max-redirs 3 http://127.0.0.1:8787/es/auth/sign-up > worker-signup-final.html
+          grep -qi 'type="password"' worker-signup-final.html
+          status=$(curl --silent --show-error --max-time 20 -o /dev/null -D worker-create-school-headers.txt -w "%{http_code}" http://127.0.0.1:8787/es/create-school)
+          echo "Create school HTTP: $status"
+          test "$status" = 307
+          grep -Ei '^location: (http://127[.]0[.]0[.]1:8787)?/es/auth/login[[:space:]]*$' worker-create-school-headers.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-final-workers-diagnostics
+          path: |
+            worker-preview.log
+            worker-login.html
+            worker-signup-headers.txt
+            worker-create-school-headers.txt
+            worker-signup-final.html
+            robots.txt
+          if-no-files-found: ignore
+          retention-days: 7
