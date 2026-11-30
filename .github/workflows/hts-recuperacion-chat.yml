@@ -38,40 +38,50 @@ jobs:
             | tr -d '"' >> "$GITHUB_ENV"
       - name: Verify object export and restore using private Storage API
         run: node scripts/ci/hts-recovery-storage.mjs
-      - name: Create and restore logical backup into separate local database
+      - name: Rehearse application data backup on reconstructed local schema
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          test "$HTS_DISPOSABLE_CI" = 1
           mapfile -t containers < <(docker ps --filter name=supabase_db_ --format '{{.Names}}')
           test "${#containers[@]}" -eq 1
           db="${containers[0]}"
-          echo "Source: disposable Supabase database; destination: separate database in same local cluster."
+          # The runner contains synthetic fixtures only. Rebuild the schema with
+          # official migrations instead of importing platform-managed extensions.
           docker exec -i "$db" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > source-fingerprint.txt
-          docker exec "$db" pg_dump -U postgres -d postgres -Fc > hts-synthetic.dump
+          docker exec "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec pg_dump -U supabase_admin -d postgres --data-only --schema=public --schema=auth --schema=storage -Fc' > hts-synthetic.dump
           test -s hts-synthetic.dump
-          sha256sum hts-synthetic.dump | tee hts-synthetic.sha256
+          sha256sum hts-synthetic.dump > hts-synthetic.sha256
           sha256sum -c hts-synthetic.sha256
-          docker exec "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?missing local password}"; exec psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user"'
-          # pg_cron can only be installed in its configured database. This
-          # runner is disposable; switch only the local cluster, not production.
-          docker exec "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET cron.database_name TO '\''hts_restore_test'\''"'
-          docker exec "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec createdb -U supabase_admin -T template0 hts_restore_test'
-          docker restart "$db" >/dev/null
-          for attempt in $(seq 1 30); do
-            if docker exec "$db" pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          docker exec "$db" pg_isready -U postgres -d postgres
-          docker exec "$db" psql -X -U postgres -d postgres -At -v ON_ERROR_STOP=1 -c 'SHOW cron.database_name' | grep -Fx hts_restore_test
-          docker exec -i "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec pg_restore -U supabase_admin --exit-on-error --single-transaction -d hts_restore_test' < hts-synthetic.dump
-          docker exec -i "$db" psql -X -U postgres -d hts_restore_test -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > restored-fingerprint.txt
+          supabase db reset --help
+          supabase db reset --local --no-seed
+          # Select only tables present in the backup. The local schema and
+          # permissions come from migrations. Do not import internal schemas,
+          # extension ownership, cron configuration or managed service DDL.
+          docker exec -i "$db" pg_restore -l < hts-synthetic.dump > dump-list.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          tables=[]
+          for line in Path('dump-list.txt').read_text().splitlines():
+              m=re.match(r'^\d+; \d+ \d+ TABLE DATA (public|auth|storage) ([A-Za-z_][A-Za-z_0-9]*) ',line)
+              if m:
+                  tables.append(f'"{m[1]}"."{m[2]}"')
+          expected=sum(' TABLE DATA ' in line for line in Path('dump-list.txt').read_text().splitlines())
+          assert len(tables)==expected and len(tables)>10, 'Unexpected table-data entries'
+          Path('truncate-local.sql').write_text('TRUNCATE TABLE '+', '.join(tables)+' CASCADE;\n')
+          print(f'Restore will replace data of {len(tables)} local tables.')
+          PY
+          docker exec -i "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 --single-transaction' < truncate-local.sql
+          docker exec -i "$db" sh -c 'export PGPASSWORD="${POSTGRES_PASSWORD:?}"; exec pg_restore -U supabase_admin --data-only --disable-triggers --exit-on-error --single-transaction -d postgres' < hts-synthetic.dump
+          docker exec -i "$db" psql -X -U postgres -d postgres -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > restored-fingerprint.txt
           diff -u source-fingerprint.txt restored-fingerprint.txt
           cat restored-fingerprint.txt
-          echo "PASS: logical backup restored and selected counts, RLS, policies and privileges match."
+          echo "PASS: synthetic application data restored after migration-driven reset; selected counts and access controls match."
       - name: Stop disposable database and remove backup
         if: always()
         run: |
-          rm -f hts-synthetic.dump hts-synthetic.sha256
+          rm -f hts-synthetic.dump hts-synthetic.sha256 truncate-local.sql dump-list.txt
           supabase stop --no-backup
