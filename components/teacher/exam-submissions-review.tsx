@@ -33,7 +33,7 @@ import {
 } from '@/components/niko-table/components/data-table-empty-state'
 import type { DataTableColumnDef } from '@/components/niko-table/types'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import {
   IconCheck,
   IconClock,
@@ -212,15 +212,13 @@ export function ExamSubmissionsReview({
         enableHiding: false,
         cell: ({ row }) => (
           <div className="text-right">
-            <Button
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={<Link href={`/dashboard/teacher/courses/${courseId}/exams/${examId}/submissions/${row.original.id}`} />}
+            <Link
+              href={`/dashboard/teacher/courses/${courseId}/exams/${examId}/submissions/${row.original.id}`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               {t('table.reviewButton')}
-              <IconExternalLink className="ml-2 h-4 w-4" />
-            </Button>
+              <IconExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         ),
       },
