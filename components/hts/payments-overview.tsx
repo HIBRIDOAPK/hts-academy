@@ -16,7 +16,7 @@ export async function HtsPaymentsOverview() {
   const complete=!transactions.error && transactions.count!==null && transactions.count===(transactions.data?.length??0)
   const summary=complete?htsRevenueByCurrency(transactions.data??[]):null
   const accounts=config?.accounts.filter(isManualPaymentAccountComplete)??[]
-  const totals=summary?.totals.length?summary.totals:summary&&config?.currency?[{currency:config.currency,total:0}]:[]
+  const totals=summary?.totals.length?summary.totals:summary&&summary.unidentified===0&&config?.currency?[{currency:config.currency,total:0}]:[]
   return <main className="space-y-6 p-6 lg:p-8" data-testid="monetization-page">
     <header><h1 className="text-2xl font-semibold">Cobros e ingresos</h1><p className="text-sm text-muted-foreground">HTS Academy · pagos manuales y revisión administrativa</p></header>
     <section className="grid gap-4 sm:grid-cols-2">
