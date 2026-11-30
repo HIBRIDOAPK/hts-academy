@@ -1,6 +1,7 @@
 import { getUserRole } from '@/lib/supabase/get-user-role'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { getTranslations } from 'next-intl/server'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
@@ -117,6 +118,14 @@ export default async function SettingsPage({
   const userId = await getCurrentUserId()
   const uiState = userId ? await getUiState(userId) : {}
 
+  // The private view uses ordinary navigation, not an unregistered ARIA tab.
+  const SettingsTabs = ({ children }: { children: ReactNode }) => privatePreview
+    ? <div className="space-y-6">{children}</div>
+    : <Tabs key={defaultTab} defaultValue={defaultTab} className="space-y-6">{children}</Tabs>
+  const SettingsPanel = ({ value, children }: { value: string; children: ReactNode }) => privatePreview
+    ? <section>{children}</section>
+    : <TabsContent value={value}>{children}</TabsContent>
+
   return (
     <div className="min-h-screen bg-background" data-testid="settings-page">
       {/* Header */}
@@ -153,7 +162,7 @@ export default async function SettingsPage({
               ))}
             </nav>
           )}
-          <Tabs key={defaultTab} defaultValue={defaultTab} className="space-y-6">
+          <SettingsTabs>
             {!privatePreview && <TabsList className="flex w-full overflow-x-auto lg:w-auto">
               <TabsTrigger value="general">{t('tabs.general')}</TabsTrigger>
               <TabsTrigger value="email">{t('tabs.email')}</TabsTrigger>
@@ -162,7 +171,7 @@ export default async function SettingsPage({
             </TabsList>}
 
             {/* General Settings */}
-            {showGeneral && <TabsContent value="general">
+            {showGeneral && <SettingsPanel value="general">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.general.title')}</CardTitle>
@@ -178,10 +187,10 @@ export default async function SettingsPage({
                   />
                 </CardContent>
               </Card>
-            </TabsContent>}
+            </SettingsPanel>}
 
             {/* Email Settings */}
-            {showEmail && <TabsContent value="email">
+            {showEmail && <SettingsPanel value="email">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.email.title')}</CardTitle>
@@ -194,10 +203,10 @@ export default async function SettingsPage({
                   <EmailSettingsForm settings={settings.email || {}} />
                 </CardContent>
               </Card>
-            </TabsContent>}
+            </SettingsPanel>}
 
             {/* Payment Settings */}
-            {PaymentSettingsForm && <TabsContent value="payment">
+            {PaymentSettingsForm && <SettingsPanel value="payment">
               {/*
                 Connect status, the Solana wallet and the Binance credentials
                 used to be a page-level banner plus two trailing cards, each
@@ -230,10 +239,10 @@ export default async function SettingsPage({
                   />
                 </CardContent>
               </Card>
-            </TabsContent>}
+            </SettingsPanel>}
 
             {/* Enrollment Settings */}
-            {showEnrollment && <TabsContent value="enrollment">
+            {showEnrollment && <SettingsPanel value="enrollment">
               <Card>
                 <CardHeader>
                   <CardTitle>{t('sections.enrollment.title')}</CardTitle>
@@ -259,8 +268,8 @@ export default async function SettingsPage({
                   </div>
                 </CardContent>
               </Card>
-            </TabsContent>}
-          </Tabs>
+            </SettingsPanel>}
+          </SettingsTabs>
 
           {/* Personal preferences — per-user, kept visually separate from the
               tenant-wide settings tabs above (#452). */}

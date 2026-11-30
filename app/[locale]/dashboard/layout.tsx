@@ -15,6 +15,7 @@ import { FeeStandingBanner } from "@/components/admin/platform-fees/fee-standing
 import { NotificationBell } from "@/components/notification-bell"
 import { NotificationCountsProvider } from "@/components/notifications/notification-counts"
 import type { Metadata } from "next"
+import { isHtsPrivatePreview } from "@/lib/themes/hts-preview"
 
 export const metadata: Metadata = {
     robots: { index: false, follow: false },
@@ -37,7 +38,7 @@ export default async function DashboardLayout({
         // header bell (#870).
         <NotificationCountsProvider userId={user?.id ?? null}>
             <SidebarProvider>
-                <AppSidebar userRole={role} challengesEnabled={challengesEnabled} />
+                <AppSidebar userRole={role} challengesEnabled={challengesEnabled} privatePreview={isHtsPrivatePreview()} />
                 <SidebarInset>
                     <header className="flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-4">
                         <SidebarTrigger className="-ml-1" />
