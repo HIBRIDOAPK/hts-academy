@@ -1,7 +1,8 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
 import { getRevenueOverview } from '@/app/actions/admin/revenue'
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getUserRole, getActiveMemberRole } from '@/lib/supabase/get-user-role'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,6 +26,11 @@ import {
 import { getEffectiveRevenueSplit } from '@/lib/billing/effective-fee'
 
 export default async function MonetizationPage() {
+  if (isHtsPrivatePreview()) {
+    if ((await getActiveMemberRole()) !== 'admin') redirect('/es/dashboard')
+    const { HtsPaymentsOverview } = await import('@/components/hts/payments-overview')
+    return <HtsPaymentsOverview />
+  }
   const role = await getUserRole()
   if (role !== 'admin') {
     redirect('/dashboard/student')

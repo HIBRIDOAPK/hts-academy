@@ -1,4 +1,4 @@
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getUserRole, getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -26,7 +26,7 @@ import { ChallengeSettingsForm } from '@/components/challenges/challenge-setting
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>
+  searchParams: Promise<{ tab?: string; vista?: string }>
 }) {
   const t = await getTranslations('dashboard.admin.settings')
   const tBreadcrumbs = await getTranslations('dashboard.admin.breadcrumbs')
@@ -40,7 +40,12 @@ export default async function SettingsPage({
   // In the private installation, only load the selected tab. Other installations
   // retain the original client-side tabs and provider onboarding behavior.
   const privatePreview = isHtsPrivatePreview()
-  const { tab } = await searchParams
+  const { tab, vista } = await searchParams
+  if (privatePreview && tab === 'payment' && vista !== 'avanzada') {
+    if ((await getActiveMemberRole()) !== 'admin') redirect('/es/dashboard')
+    const { HtsManualPaymentSettings } = await import('@/components/hts/manual-payment-settings')
+    return <HtsManualPaymentSettings />
+  }
   const validTabs = ['general', 'email', 'payment', 'enrollment'] as const
   const defaultTab = validTabs.find((item) => item === tab) ?? 'general'
   const showPayment = !privatePreview || defaultTab === 'payment'
