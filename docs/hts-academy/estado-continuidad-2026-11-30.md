@@ -7,6 +7,7 @@ Actualizado el 30 de noviembre de 2026. Este documento no contiene secretos, dat
 - Rama de entrega privada `hts-alta-privada`.
 - Base consolidada validada `88571e85a9a5ffaa5d1898326f15f9596e66be47`.
 - Corrección del empaquetado Cloudflare `ad529a4ec98920c6fa24c6e521518959302ea47b`.
+- Restricción de RPC de identidad MCP y documentación de continuidad `1a8f99b4e6677ac586e7f6bb4a421c9ce2f19836`.
 - La corrección desactiva los mapas de origen en los entornos Vite `rsc` y `ssr` y hace fallar la compilación si el artefacto contiene un archivo `.map`.
 
 ## Cloudflare
@@ -18,6 +19,8 @@ Actualizado el 30 de noviembre de 2026. Este documento no contiene secretos, dat
 - La compilación independiente de GitHub `46434295761` confirmó cero mapas, 37 597 257 bytes sin comprimir y 9 775 253 bytes estimados comprimidos. El límite de Worker es 64 MiB.
 - La compilación real de Cloudflare `df42f64b-2527-490d-887f-cd1f299682f6` terminó correctamente y creó V10 sin asignarle tráfico automáticamente.
 - V10 conserva `ASSETS`, las tres banderas privadas y `SUPABASE_SERVICE_ROLE_KEY` como `secret_text`. Cloudflare Access responde antes de la aplicación a una solicitud anónima.
+- La observabilidad del Worker quedó habilitada con redacción de cadenas de consulta, muestreo de logs e invocaciones al 10 % y trazas al 1 %. `logpush` permanece desactivado para no incorporar servicios externos o de pago.
+- La pantalla oficial de Cloudflare Access fue comprobada. La navegación autenticada y la medición de una sesión real siguen pendientes del código de un correo autorizado.
 
 ## Supabase
 
@@ -32,14 +35,22 @@ Actualizado el 30 de noviembre de 2026. Este documento no contiene secretos, dat
 - 4 809 pruebas unitarias en 335 archivos antes de la integración final.
 - Validaciones consolidadas de GitHub Actions `46371150264`, `46371150293` y `46371150299` aprobadas.
 - Las cuatro validaciones activadas por `ad529a4e`, incluida la compilación privada y la validación de roles, terminaron correctamente.
+- Las validaciones posteriores a la restricción de RPC también terminaron correctamente: comprobación aislada `46438637199` y validación final de roles/Worker `46438637197`.
 - La prueba unitaria dirigida de identidad MCP aprobó 6 de 6 casos.
 - Ensayos de roles, pagos, matrículas, certificados y recuperación fueron de laboratorio. No se describen como pruebas sobre producción.
+
+## Dependencias
+
+- `npm audit --omit=dev` del 30 de noviembre de 2026 informó 41 avisos: 0 críticos, 18 altos, 16 moderados y 7 bajos.
+- Varias correcciones sugeridas requieren cambios mayores o degradaciones incompatibles. No se ejecutó una corrección automática; deben actualizarse por grupos con compilación y pruebas completas antes de promover otra versión.
+- La exposición actual se reduce mediante Cloudflare Access, registro público desactivado y despliegues automáticos desactivados, pero estos controles no sustituyen la actualización pendiente.
 
 ## Datos y materiales
 
 - `HTS_Academy_36_materiales_importacion.zip` no está disponible en las ubicaciones locales revisadas. No se simularon archivos ni registros.
 - El inventario real de Storage encontró 6 depósitos y 0 objetos. Esto confirma que los 36 materiales aún no están cargados.
 - El respaldo real de roles, esquema, datos, historial de migraciones e inventario de Storage quedó cifrado fuera del repositorio mediante Windows DPAPI para el usuario actual. La integridad del descifrado se verificó antes de retirar los archivos SQL sin cifrar.
+- La recuperación del respaldo DPAPI requiere el mismo perfil de Windows que lo cifró. Los archivos SQL y el ZIP sin cifrar se trasladaron de forma recuperable a la Papelera después de verificar el ciclo de descifrado.
 
 ## Próxima acción concreta
 
