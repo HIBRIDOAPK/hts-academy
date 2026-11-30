@@ -91,6 +91,8 @@ export async function createInvitation({
  * Get the join URL for the current school (for WhatsApp/link sharing).
  */
 export async function getSchoolJoinUrl() {
+  // Private HTS uses the configured origin and never needs a tenant domain lookup.
+  if (isHtsPrivatePreview()) return buildJoinUrl()
   const tenantId = await getCurrentTenantId()
   const adminClient = await createAdminClient()
 

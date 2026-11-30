@@ -23,6 +23,7 @@ import { DraftsNudge } from '@/components/admin/dashboard/drafts-nudge'
 import { PlanFooter } from '@/components/admin/dashboard/plan-footer'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { isAiDisabled } from '@/lib/ai/availability'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 
 const DAY_MS = 86_400_000
 /**
@@ -42,10 +43,20 @@ function checked<T extends { error: { message: string } | null }>(label: string,
 
 export default async function AdminDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>
+  searchParams?: Promise<{ vista?: string }>
 }) {
   const { locale } = await params
+  if (isHtsPrivatePreview()) {
+    if ((await getActiveMemberRole()) !== 'admin') redirect(`/${locale}/dashboard`)
+    const query = await searchParams
+    if (query?.vista !== 'completa') {
+      const { HtsQuickDashboard } = await import('@/components/hts/quick-dashboard')
+      return <HtsQuickDashboard locale={locale} />
+    }
+  }
   const t = await getTranslations('dashboard.admin.main')
   const supabase = createAdminClient()
 
@@ -349,6 +360,7 @@ export default async function AdminDashboardPage({
   return (
     <div className="space-y-6 p-6 lg:p-8" data-testid="admin-dashboard">
       <DashboardHeader firstName={firstName} schoolName={schoolName} />
+      {isHtsPrivatePreview() && <Link href={`/${locale}/dashboard/admin`} prefetch={false} className="text-sm underline">{locale === "es" ? "Volver a la vista rápida" : "Back to quick view"}</Link>}
 
       {/* Guided Tour (client component) */}
       <AdminDashboardTour

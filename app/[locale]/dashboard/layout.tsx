@@ -26,12 +26,14 @@ export default async function DashboardLayout({
 }: {
     children: React.ReactNode
 }) {
-    const role = await getUserRole()
-    const user = await getSessionUser()
-    // Per-school switch for the Retos nav item (F2). Unknown = hidden.
-    const challengesEnabled = await getCurrentTenantId()
-        .then((tenantId) => loadChallengesEnabled(createAdminClient(), tenantId))
-        .catch(() => false)
+    // Independent, request-local reads; preserve all existing access and fee notices.
+    const [role, user, challengesEnabled] = await Promise.all([
+        getUserRole(),
+        getSessionUser(),
+        getCurrentTenantId()
+            .then((tenantId) => loadChallengesEnabled(createAdminClient(), tenantId))
+            .catch(() => false),
+    ])
 
     return (
         // One unread-count poll for the sidebar Community badge and the

@@ -127,8 +127,7 @@ export default async function RootLayout({
   // Enable static rendering
   setRequestLocale(locale);
 
-  const messages = await getMessages();
-  const tenant = await getCurrentTenant();
+  const [messages, tenant] = await Promise.all([getMessages(), getCurrentTenant()]);
   const preview = isHtsPrivatePreview();
 
   // Load tenant settings for branding overrides (use admin client to bypass RLS
