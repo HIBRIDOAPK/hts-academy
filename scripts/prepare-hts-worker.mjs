@@ -6,6 +6,10 @@ if (mode !== '--smoke' && mode !== '--preview') {
 }
 
 const preview = mode === '--preview'
+// Explicit release switches only. Smoke builds and unset flags remain closed.
+const admissionsEnabled = preview && process.env.HTS_ADMISSIONS_ENABLED === 'true'
+const activationEnabled = preview && process.env.HTS_MANUAL_ACTIVATION_ENABLED === 'true'
+if (activationEnabled && !admissionsEnabled) throw new Error('HTS activation requires admissions to be enabled')
 const workerName = preview ? 'hts-academy-preview' : 'hts-academy-test'
 const host = preview ? 'hts-academy-preview.megamarket-offcial.workers.dev' : '127.0.0.1:8787'
 const appUrl = `${preview ? 'https' : 'http'}://${host}`
@@ -46,6 +50,8 @@ export default defineConfig(async (env) => {
   return mergeConfig(base, {
     define: {
       'process.env.HTS_PRIVATE_PREVIEW': JSON.stringify('true'),
+      'process.env.HTS_ADMISSIONS_ENABLED': ${JSON.stringify(JSON.stringify(String(admissionsEnabled)))},
+      'process.env.HTS_MANUAL_ACTIVATION_ENABLED': ${JSON.stringify(JSON.stringify(String(activationEnabled)))},
       'process.env.NEXT_PUBLIC_SUPABASE_URL': ${JSON.stringify(JSON.stringify(supabaseUrl))},
       'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY': ${JSON.stringify(JSON.stringify(publishableKey))},
       'process.env.NEXT_PUBLIC_PLATFORM_DOMAIN': ${JSON.stringify(JSON.stringify(host))},
@@ -80,6 +86,8 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       HTS_PRIVATE_PREVIEW: bindings.text('true'),
+      HTS_ADMISSIONS_ENABLED: bindings.text(${JSON.stringify(String(admissionsEnabled))}),
+      HTS_MANUAL_ACTIVATION_ENABLED: bindings.text(${JSON.stringify(String(activationEnabled))}),
       ${preview ? 'SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),' : ''}
     },
   }),
