@@ -53,8 +53,9 @@ jobs:
           test -s hts-synthetic.dump
           sha256sum hts-synthetic.dump | tee hts-synthetic.sha256
           sha256sum -c hts-synthetic.sha256
-          docker exec "$db" createdb -U postgres -T template0 hts_restore_test
-          docker exec -i "$db" pg_restore -U postgres --exit-on-error --single-transaction -d hts_restore_test < hts-synthetic.dump
+          docker exec "$db" psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c 'SELECT current_user, rolsuper FROM pg_roles WHERE rolname=current_user'
+          docker exec "$db" createdb -U supabase_admin -T template0 hts_restore_test
+          docker exec -i "$db" pg_restore -U supabase_admin --exit-on-error --single-transaction -d hts_restore_test < hts-synthetic.dump
           docker exec -i "$db" psql -X -U postgres -d hts_restore_test -At -F '|' -v ON_ERROR_STOP=1 < scripts/ci/hts-recovery-fingerprint.sql > restored-fingerprint.txt
           diff -u source-fingerprint.txt restored-fingerprint.txt
           cat restored-fingerprint.txt
