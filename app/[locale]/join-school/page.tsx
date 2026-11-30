@@ -197,7 +197,7 @@ export default async function JoinSchoolPage({
       // not yet a member. Needs the token AND the invited email.
       hasInvitation = await hasValidInvitation({
         admin: createAdminClient(),
-        user: { id: sessionUser.id, email: sessionUser.email },
+        user: { id: sessionUser.id, email: sessionUser.email, email_confirmed_at: sessionUser.email_confirmed_at },
         tenantId,
         inviteToken,
       })

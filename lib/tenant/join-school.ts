@@ -37,7 +37,7 @@ export async function joinSchool({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   /**
    * The secret from the invitation link (`?invite=<token>`). An invitation is
@@ -48,6 +48,10 @@ export async function joinSchool({
    */
   inviteToken?: string | null
 }): Promise<JoinSchoolOutcome> {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && !user.email_confirmed_at) {
+    return { ok: false, code: 'failed', error: 'HTS Academy: verify your email before accepting an invitation.' }
+  }
+
   // Read the membership with the admin client, not the caller's RLS client
   // (#550): a removed member's own row may be invisible to them, and a false
   // "no membership" here would fall through to an INSERT that dies on the
@@ -287,7 +291,7 @@ export async function canJoinWithoutAsking({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   inviteToken?: string | null
 }): Promise<boolean> {
@@ -318,13 +322,13 @@ export async function hasValidInvitation({
   inviteToken,
 }: {
   admin: SupabaseClient
-  user: { id: string; email?: string | null }
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null }
   tenantId: string
   inviteToken?: string | null
 }): Promise<boolean> {
   const token = parseInviteToken(inviteToken)
   const email = user.email?.trim().toLowerCase()
-  if (!token || !email) return false
+  if (!token || !email || (process.env.HTS_PRIVATE_PREVIEW === 'true' && !user.email_confirmed_at)) return false
   const { data: invitation } = await admin
     .from('tenant_invitations')
     .select('id')
