@@ -1,0 +1,87 @@
+name: HTS activación completa E2E
+on:
+  push:
+    branches: [hts-activation-ui-e2e]
+    paths:
+      - '.github/workflows/hts-private-pilot-e2e.yml'
+      - 'tests/playwright/hts-private-pilot.spec.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-private-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HTS_PRIVATE_PREVIEW: "true"
+      HTS_ADMISSIONS_ENABLED: "true"
+      HTS_MANUAL_ACTIVATION_ENABLED: "true"
+      HTS_DISABLE_AI: "true"
+      HTS_DISPOSABLE_CI: "1"
+      NEXT_PUBLIC_PLATFORM_DOMAIN: lvh.me:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_NAME: HTS ACADEMY
+      NEXT_PUBLIC_ANALYTICS_DISABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      BASE_URL: http://lvh.me:3000
+      E2E_TENANT_BASE_URL: http://code-academy.lvh.me:3000
+      CERTIFICATE_ENCRYPTION_KEY: ci-certificate-key-synthetic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Resolve local hosts
+        run: echo "127.0.0.1 lvh.me default.lvh.me code-academy.lvh.me" | sudo tee -a /etc/hosts
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Disable public signups in disposable Auth service
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("supabase/config.toml")
+          section=""
+          lines=[]
+          for line in p.read_text().splitlines():
+              if line.startswith("["):
+                  section=line.strip()
+              if section in ("[auth]","[auth.email]") and line.strip()=="enable_signup = true":
+                  line="enable_signup = false"
+              lines.append(line)
+          p.write_text("\n".join(lines)+"\n")
+          PY
+      - name: Start disposable local Supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Export local configuration
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' \
+            | tr -d '"' >> "$GITHUB_ENV"
+      - name: Require local database
+        run: |
+          case "$NEXT_PUBLIC_SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1 ;; esac
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Test private navigation, admissions and authorization
+        run: npx playwright test tests/playwright/hts-private-pilot.spec.ts --project=desktop-chromium --retries=0
+      - name: Stop disposable local database
+        if: always()
+        run: supabase stop --no-backup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hts-private-pilot-results
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
