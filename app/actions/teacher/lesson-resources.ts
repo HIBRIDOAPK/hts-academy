@@ -3,7 +3,7 @@
 import { createAdminClient, type ActionResult } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { signLessonResourceDownload } from '@/lib/lessons/resource-download'
 import { nanoid } from 'nanoid'
 
@@ -26,7 +26,7 @@ const ALLOWED_TYPES = [
 async function verifyLessonOwnership(lessonId: number) {
   const supabase = await createClient()
   const tenantId = await getCurrentTenantId()
-  const role = await getUserRole()
+  const role = await getActiveMemberRole()
 
   const userId = await getCurrentUserId()
   if (!userId) throw new Error('Not authenticated')
@@ -44,7 +44,7 @@ async function verifyLessonOwnership(lessonId: number) {
   const isOwner = course?.author_id === userId
   const isAdmin = role === 'admin'
 
-  if (!isOwner && !isAdmin) {
+  if (!isAdmin && !(role === 'teacher' && isOwner)) {
     throw new Error('Access denied')
   }
 
@@ -86,7 +86,7 @@ export async function uploadLessonResource(
     if (uploadError) throw uploadError
 
     // Get current max display_order
-    const { data: existing } = await adminClient
+    const { data: existing, error: orderError } = await adminClient
       .from('lesson_resources')
       .select('display_order')
       .eq('lesson_id', lessonId)
@@ -94,6 +94,11 @@ export async function uploadLessonResource(
       .order('display_order', { ascending: false })
       .limit(1)
 
+    if (orderError) {
+      const { error: cleanupError } = await adminClient.storage.from('lesson-resources').remove([storagePath])
+      if (cleanupError) console.error('Lesson resource cleanup failed:', cleanupError.message)
+      throw orderError
+    }
     const nextOrder = (existing?.[0]?.display_order ?? -1) + 1
 
     const { data: resource, error: insertError } = await adminClient
@@ -111,7 +116,11 @@ export async function uploadLessonResource(
       .select('id, file_name, file_size, mime_type')
       .single()
 
-    if (insertError) throw insertError
+    if (insertError) {
+      const { error: cleanupError } = await adminClient.storage.from('lesson-resources').remove([storagePath])
+      if (cleanupError) console.error('Lesson resource cleanup failed:', cleanupError.message)
+      throw insertError
+    }
 
     return { success: true, data: resource }
   } catch (err) {
@@ -127,7 +136,7 @@ export async function deleteLessonResource(
 ): Promise<ActionResult> {
   try {
     const tenantId = await getCurrentTenantId()
-    const role = await getUserRole()
+    const role = await getActiveMemberRole()
     const userId = await getCurrentUserId()
     if (!userId) throw new Error('Not authenticated')
 
@@ -149,14 +158,15 @@ export async function deleteLessonResource(
     const isOwner = course?.author_id === userId
     const isAdmin = role === 'admin'
 
-    if (!isOwner && !isAdmin) {
+    if (!isAdmin && !(role === 'teacher' && isOwner)) {
       return { success: false, error: 'Access denied' }
     }
 
     // Remove from storage
-    await adminClient.storage
+    const { error: storageError } = await adminClient.storage
       .from('lesson-resources')
       .remove([resource.file_path])
+    if (storageError) throw storageError
 
     // Remove from DB
     const { error } = await adminClient
@@ -180,7 +190,7 @@ export async function reorderLessonResources(
   orderedIds: number[]
 ): Promise<ActionResult> {
   try {
-    await verifyLessonOwnership(lessonId)
+    const { tenantId } = await verifyLessonOwnership(lessonId)
 
     const adminClient = createAdminClient()
 
@@ -191,9 +201,12 @@ export async function reorderLessonResources(
         .update({ display_order: index })
         .eq('id', id)
         .eq('lesson_id', lessonId)
+        .eq('tenant_id', tenantId)
     )
 
-    await Promise.all(updates)
+    const results = await Promise.all(updates)
+    const failure = results.find(result => result.error)
+    if (failure?.error) throw failure.error
 
     return { success: true }
   } catch (err) {
@@ -248,7 +261,7 @@ export async function toggleSequentialCompletion(
   try {
     const supabase = await createClient()
     const tenantId = await getCurrentTenantId()
-    const role = await getUserRole()
+    const role = await getActiveMemberRole()
     const userId = await getCurrentUserId()
     if (!userId) throw new Error('Not authenticated')
 
@@ -264,7 +277,7 @@ export async function toggleSequentialCompletion(
     const isOwner = course.author_id === userId
     const isAdmin = role === 'admin'
 
-    if (!isOwner && !isAdmin) {
+    if (!isAdmin && !(role === 'teacher' && isOwner)) {
       return { success: false, error: 'Access denied' }
     }
 
