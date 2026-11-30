@@ -22,6 +22,7 @@ export async function HtsQuickDashboard({ locale }: { locale: string }) {
     { label: spanish ? 'Gestionar cursos' : 'Manage courses', href: base + '/courses' },
     { label: spanish ? 'Crear curso' : 'Create course', href: base + '/courses/new' },
     { label: spanish ? 'Ajustes' : 'Settings', href: base + '/settings' },
+    { label: spanish ? 'Indicadores operativos' : 'Operational indicators', href: base + '/indicadores' },
     { label: spanish ? 'Pagos y transacciones' : 'Payments and transactions', href: base + '/transactions' },
     ...(admissionsEnabled() ? [{ label: spanish ? 'Solicitudes de admisión' : 'Admissions', href: base + '/solicitudes' }] : []),
   ]

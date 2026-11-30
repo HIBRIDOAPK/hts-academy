@@ -44,7 +44,7 @@ export default async function AdminUsersPage() {
 
   // Parallelize: profiles, enrollments, and joinUrl are independent
   const adminClient = createAdminClient()
-  const [{ data: rawProfiles }, { data: enrollments }, joinUrl] = await Promise.all([
+  const [{ data: rawProfiles }, { data: enrollments }, joinUrl, emailMap] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, created_at, deactivated_at')
@@ -55,10 +55,10 @@ export default async function AdminUsersPage() {
       .select('user_id')
       .eq('tenant_id', tenantId),
     getSchoolJoinUrl(),
+    fetchAuthEmails(adminClient, memberUserIds),
   ])
 
-  // Get emails from auth.users via one batched listUsers sweep (not N getUserById calls)
-  const emailMap = await fetchAuthEmails(adminClient, (rawProfiles || []).map((p) => p.id))
+  // The email sweep now overlaps profile and enrollment reads. Only emails for tenant members are retained.
   const profiles = (rawProfiles || []).map((p) => ({ ...p, email: emailMap.get(p.id) || '' }))
 
   // Build roles map from tenant_users (authoritative for this tenant)

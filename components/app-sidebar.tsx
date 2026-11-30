@@ -248,7 +248,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
                         { title: t('invoices'), href: "/dashboard/admin/invoices" },
                     ],
                 },
-                { title: t('analytics'), href: "/dashboard/admin/analytics", icon: IconChartBar },
+                { title: privatePreview ? (locale === 'es' ? 'Indicadores' : 'Indicators') : t('analytics'), href: privatePreview ? "/dashboard/admin/indicadores" : "/dashboard/admin/analytics", icon: IconChartBar },
                 {
                     title: t('website'), href: "/dashboard/admin/landing-page", icon: IconLayout,
                     items: [
@@ -309,7 +309,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
         }
 
         return withoutChallenges(items[userRole] || [], challengesEnabled)
-    }, [userRole, t, challengesEnabled, privatePreview])
+    }, [userRole, t, challengesEnabled, privatePreview, locale])
 
     return (
         <Sidebar collapsible="icon" {...props}>
