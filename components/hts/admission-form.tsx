@@ -25,7 +25,7 @@ export function AdmissionForm({ role, status }: { role: AdmissionRole; status?: 
       <p className="text-sm text-muted-foreground">Las solicitudes se revisan individualmente. La aprobación no crea automáticamente una cuenta.</p>
     </div>
     {!enabled ? <p role="status" className="my-6 rounded-md border p-4">Las solicitudes aún no están abiertas.</p> : <>
-      {status && messages[status] && <p role="status" className="my-4 rounded-md border p-4">{messages[status]}</p>}
+      {status && Object.prototype.hasOwnProperty.call(messages, status) && <p role="status" className="my-4 rounded-md border p-4">{messages[status]}</p>}
       <form action={student ? submitStudentAdmission : submitTeacherAdmission} className="mt-6 space-y-5">
         {fields.map(field => <label key={field.name} className="block space-y-1 text-sm font-medium">
           <span>{field.label}{field.required ? ' *' : ''}</span>
