@@ -234,7 +234,7 @@ export function LessonResourcesManager({
           ref={fileInputRef}
           type="file"
           multiple
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.gif,.webp"
+          accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.gif,.webp"
           className="absolute inset-0 cursor-pointer opacity-0"
           onChange={(e) => handleUpload(e.target.files)}
           disabled={uploading}
