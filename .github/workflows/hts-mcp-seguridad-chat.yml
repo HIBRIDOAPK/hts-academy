@@ -1,0 +1,60 @@
+name: HTS seguridad MCP y permisos SQL
+on:
+  push:
+    branches: [hts-mcp-seguridad-chat]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mcp-server
+      - run: npx vitest run tests/unit/hts-mcp-cli-identity.test.ts
+      - run: npm run typecheck
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0
+      - name: Generate official local migration for rehearsal
+        shell: bash
+        run: |
+          supabase migration new --help
+          supabase migration new hts_mcp_rpc_service_only
+          shopt -s nullglob
+          files=(supabase/migrations/*_hts_mcp_rpc_service_only.sql)
+          test "${#files[@]}" -eq 1
+          cp scripts/hts/hts-mcp-rpc-service-only.sql "${files[0]}"
+      - run: supabase start -x studio,imgproxy,logflare,vector,supavisor,postgres-meta
+      - name: Verify exact permissions in disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t dbs < <(docker ps --filter name=supabase_db_ --format '{{.Names}}')
+          test "${#dbs[@]}" -eq 1
+          docker exec -i "${dbs[0]}" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          DECLARE r text; f text;
+          BEGIN
+            FOREACH f IN ARRAY ARRAY['public.validate_mcp_api_token(text)','public.update_token_last_used(bigint,inet)'] LOOP
+              FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+                IF has_function_privilege(r,f,'EXECUTE') THEN RAISE EXCEPTION 'Excess privilege: % %',r,f; END IF;
+              END LOOP;
+              IF NOT has_function_privilege('service_role',f,'EXECUTE') THEN RAISE EXCEPTION 'Missing service privilege: %',f; END IF;
+            END LOOP;
+          END $verify$;
+          SQL
+      - if: always()
+        run: supabase stop --no-backup

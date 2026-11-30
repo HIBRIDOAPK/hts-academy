@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { getUserRole } from '@/lib/supabase/get-user-role'
+import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { revalidatePath } from 'next/cache'
 import { randomBytes, createHash } from 'crypto'
 import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
@@ -22,7 +22,7 @@ function hashToken(token: string): string {
 }
 
 export async function createMcpToken(name: string, expiresInDays?: number) {
-  const role = await getUserRole()
+  const role = await getActiveMemberRole()
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Only teachers and admins can create API tokens')
   }
@@ -71,7 +71,7 @@ export async function createMcpToken(name: string, expiresInDays?: number) {
 }
 
 export async function listMcpTokens(): Promise<{ data: McpToken[] | null; error: string | null }> {
-  const role = await getUserRole()
+  const role = await getActiveMemberRole()
   if (role !== 'teacher' && role !== 'admin') {
     return { data: null, error: 'Unauthorized' }
   }
@@ -91,7 +91,7 @@ export async function listMcpTokens(): Promise<{ data: McpToken[] | null; error:
 }
 
 export async function revokeMcpToken(tokenId: number) {
-  const role = await getUserRole()
+  const role = await getActiveMemberRole()
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Unauthorized')
   }
@@ -116,7 +116,7 @@ export async function revokeMcpToken(tokenId: number) {
 }
 
 export async function deleteMcpToken(tokenId: number) {
-  const role = await getUserRole()
+  const role = await getActiveMemberRole()
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Unauthorized')
   }

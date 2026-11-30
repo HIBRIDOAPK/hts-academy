@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { resolveMcpCliIdentity } from '@/lib/hts/mcp-cli-identity';
 import { mcpLimiter } from '@/lib/rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { tenantIdFromVerifiedToken } from '@/lib/ai/image-request';
@@ -18,7 +19,7 @@ const MCP_PROXY_SECRET = process.env.MCP_PROXY_SECRET;
  *    Consent screen is the Next.js /oauth/consent page.
  *
  * 2. **CLI API Tokens** — /cli
- *    Validates Bearer tokens via validate_mcp_api_token() RPC,
+ *    Validates Bearer tokens against the requested tenant's active membership,
  *    then forwards to MCP server with user context headers.
  *
  * 3. **Session (Web UI)** — / (root, no subpath)
@@ -108,30 +109,17 @@ async function handleCliRequest(request: NextRequest): Promise<Response> {
 
     const token = authHeader.substring(7);
 
-    // 2. Validate token via RPC
-    const supabase = await createClient();
-    const { data: tokenData, error: tokenError } = await supabase
-      .rpc('validate_mcp_api_token', { token_input: token });
-
-    if (tokenError || !tokenData || tokenData.length === 0) {
+    // 2. Resolve the tenant from middleware, not from the bearer token.
+    const tenantId = request.headers.get('x-tenant-id');
+    const supabase = createAdminClient();
+    const identity = await resolveMcpCliIdentity(supabase, token, tenantId);
+    if (!identity || !tenantId) {
       return NextResponse.json(
-        { jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized: Invalid, expired, or revoked API token' } },
+        { jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized: Invalid token or tenant membership' } },
         { status: 401 }
       );
     }
-
-    const user = tokenData[0];
-    const userId = user.user_id;
-    const userRole = user.user_role;
-    const tokenId = user.token_id;
-
-    // 3. Verify role
-    if (userRole !== 'teacher' && userRole !== 'admin') {
-      return NextResponse.json(
-        { jsonrpc: '2.0', error: { code: -32002, message: `Forbidden: MCP requires teacher or admin role (current: ${userRole})` } },
-        { status: 403 }
-      );
-    }
+    const { userId, userRole, tokenId } = identity;
 
     // 4. Rate limit
     try {
@@ -166,12 +154,11 @@ async function handleCliRequest(request: NextRequest): Promise<Response> {
                      request.headers.get('x-real-ip') || '127.0.0.1';
     Promise.resolve().then(async () => {
       try {
-        await supabase.rpc('update_token_last_used', { token_id_input: tokenId, ip_input: clientIp });
+        await supabase.from('mcp_api_tokens').update({ last_used_at: new Date().toISOString(), last_used_ip: clientIp }).eq('id', tokenId).eq('user_id', userId).eq('is_active', true);
       } catch { /* non-critical */ }
     });
 
     // 7. Forward to MCP server
-    const tenantId = request.headers.get('x-tenant-id') || '00000000-0000-0000-0000-000000000001';
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/event-stream',
