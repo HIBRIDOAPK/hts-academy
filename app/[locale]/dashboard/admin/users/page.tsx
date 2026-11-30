@@ -14,6 +14,8 @@ import { fetchAuthEmails } from '@/lib/supabase/auth-emails'
 import { getSchoolJoinUrl } from '@/app/actions/admin/invitations'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
+import { admissionsEnabled } from '@/lib/hts/admissions'
+import Link from 'next/link'
 
 export default async function AdminUsersPage() {
   const t = await getTranslations('dashboard.admin.users')
@@ -90,7 +92,10 @@ export default async function AdminUsersPage() {
           <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{t('description')}</p>
         </div>
-        <InviteUserDialog joinUrl={joinUrl} privatePreview={privatePreview} />
+        <div className="flex flex-wrap items-center gap-3">
+          {admissionsEnabled() && <Link href="/es/dashboard/admin/solicitudes" prefetch={false} className="text-sm underline">Solicitudes de admisión</Link>}
+          <InviteUserDialog joinUrl={joinUrl} privatePreview={privatePreview} />
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
