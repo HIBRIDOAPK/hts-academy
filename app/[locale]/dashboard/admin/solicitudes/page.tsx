@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
 import { reviewAdmission } from '@/app/actions/hts-admissions'
+import { activationEnabled } from '@/lib/hts/activation'
+import { IssueActivation } from '@/components/hts/issue-activation'
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
   if (!admissionsEnabled()) notFound()
@@ -32,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <p className="text-sm break-words">{row.interest}</p>
       <p className="whitespace-pre-wrap break-words text-sm">{row.experience}</p>
       <p className="text-xs text-muted-foreground">Estado: {row.status === 'pending' ? 'Pendiente' : row.status === 'approved' ? 'Aprobada' : 'Rechazada'}</p>
+      {row.status === 'approved' && activationEnabled() && <IssueActivation id={row.id} />}
       {row.status === 'pending' && <form action={reviewAdmission} className="flex gap-3">
         <input type="hidden" name="id" value={row.id} />
         <button name="decision" value="approved" type="submit" className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">Aprobar</button>
