@@ -9,7 +9,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 -- Internal plan-limit helpers: invoked by privileged trigger/RPC code only.
 REVOKE EXECUTE ON FUNCTION public.assert_plan_limit_headroom(uuid, text)
   FROM PUBLIC, anon, authenticated;
-
 REVOKE EXECUTE ON FUNCTION public.count_plan_limit_usage(uuid, text)
   FROM PUBLIC, anon, authenticated;
 
@@ -33,7 +32,6 @@ GRANT EXECUTE ON FUNCTION public.get_tenant_plan_usage(uuid)
 -- defining migrations documented authenticated-only access.
 REVOKE EXECUTE ON FUNCTION public.register_push_token(text, text, text)
   FROM PUBLIC, anon;
-
 REVOKE EXECUTE ON FUNCTION public.self_enroll_subscription_course(integer)
   FROM PUBLIC, anon;
 
@@ -60,7 +58,6 @@ GRANT EXECUTE ON FUNCTION public.set_league_opt_out(boolean)
 -- anonymous RPC endpoints.
 REVOKE EXECUTE ON FUNCTION public.get_completed_courses_count(uuid)
   FROM PUBLIC, anon;
-
 REVOKE EXECUTE ON FUNCTION public.get_likes_received_count(uuid)
   FROM PUBLIC, anon;
 
