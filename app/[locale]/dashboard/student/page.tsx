@@ -13,9 +13,6 @@ import { IconRocket, IconSparkles, IconCircleCheck, IconExternalLink } from '@ta
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/components/dashboard/page-shell'
 import Link from 'next/link'
-import { StudentRetosCard } from '@/components/challenges/student-retos-card'
-import { MiniLeaderboard } from '@/components/gamification/mini-leaderboard'
-import { WeeklyLeague } from '@/components/gamification/weekly-league'
 import { getCurrentTenantId, getSessionUser } from '@/lib/supabase/tenant'
 import { OnboardingChecklist } from '@/components/shared/onboarding-checklist'
 import { StudentDashboardTour } from '@/components/tours/student-dashboard-tour'
@@ -31,6 +28,7 @@ interface DashboardEnrollmentRow {
     title: string
     description: string | null
     thumbnail_url: string | null
+    status: string
     lessons?: { lesson_completions?: { user_id: string }[] | null }[] | null
   }
 }
@@ -48,6 +46,7 @@ async function getData(userId: string, tenantId: string) {
           title,
           description,
           thumbnail_url,
+          status,
           lessons (id, title, lesson_completions(id, user_id)),
           exams (exam_id, title, exam_date)
         )
@@ -55,6 +54,7 @@ async function getData(userId: string, tenantId: string) {
       .eq('user_id', userId)
       .eq('tenant_id', tenantId)
       .eq('status', 'active')
+      .eq('course.status', 'published')
       .eq('course.lessons.lesson_completions.user_id', userId),
 
     supabase
@@ -95,7 +95,7 @@ async function getData(userId: string, tenantId: string) {
   if (enrollments.error) throw new Error(enrollments.error.message)
 
   const courses = (enrollments.data as unknown as DashboardEnrollmentRow[] | null)
-    ?.filter((enrollment) => enrollment.course?.course_id != null && accessibleCourseIds.has(enrollment.course.course_id))
+    ?.filter((enrollment) => enrollment.course?.course_id != null && enrollment.course.status === 'published' && accessibleCourseIds.has(enrollment.course.course_id))
     .map((enrollment) => {
     const course = enrollment.course
     const lessons = course?.lessons || []
@@ -224,9 +224,6 @@ export default async function StudentDashboard() {
               </section>
             )}
 
-            {/* "Your challenges" (F2) — hidden when the school has them off or there are none */}
-            <StudentRetosCard tenantId={tenantId} userId={user.id} />
-
             {/* Empty State — no courses at all */}
             {data.courses.length === 0 && (
               data.hasActiveSubscription ? (
@@ -263,8 +260,6 @@ export default async function StudentDashboard() {
 
           {/* Right Column - Sidebar */}
           <div className="space-y-6" data-tour="student-sidebar">
-            <WeeklyLeague />
-            <MiniLeaderboard />
             <UpcomingExams exams={data.upcomingExams} />
             <RecentActivity submissions={data.examSubmissions} />
             {preview && (

@@ -7,6 +7,11 @@ import { randomBytes, createHash } from 'crypto'
 import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import { track, safeAnalytics } from '@/lib/analytics/server'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+
+function teacherTokensDisabled(role: string | null): boolean {
+  return isHtsPrivatePreview() && role === 'teacher'
+}
 
 export interface McpToken {
   id: number
@@ -23,6 +28,7 @@ function hashToken(token: string): string {
 
 export async function createMcpToken(name: string, expiresInDays?: number) {
   const role = await getActiveMemberRole()
+  if (teacherTokensDisabled(role)) throw new Error('API tokens are disabled for HTS teachers')
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Only teachers and admins can create API tokens')
   }
@@ -72,6 +78,7 @@ export async function createMcpToken(name: string, expiresInDays?: number) {
 
 export async function listMcpTokens(): Promise<{ data: McpToken[] | null; error: string | null }> {
   const role = await getActiveMemberRole()
+  if (teacherTokensDisabled(role)) return { data: null, error: 'Unauthorized' }
   if (role !== 'teacher' && role !== 'admin') {
     return { data: null, error: 'Unauthorized' }
   }
@@ -92,6 +99,7 @@ export async function listMcpTokens(): Promise<{ data: McpToken[] | null; error:
 
 export async function revokeMcpToken(tokenId: number) {
   const role = await getActiveMemberRole()
+  if (teacherTokensDisabled(role)) throw new Error('Unauthorized')
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Unauthorized')
   }
@@ -117,6 +125,7 @@ export async function revokeMcpToken(tokenId: number) {
 
 export async function deleteMcpToken(tokenId: number) {
   const role = await getActiveMemberRole()
+  if (teacherTokensDisabled(role)) throw new Error('Unauthorized')
   if (role !== 'teacher' && role !== 'admin') {
     throw new Error('Unauthorized')
   }

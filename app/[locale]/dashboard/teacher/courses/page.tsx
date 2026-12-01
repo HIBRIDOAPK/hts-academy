@@ -1,5 +1,5 @@
 import { ContentListExplorer } from '@/components/teacher/content-list-explorer'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
@@ -16,9 +16,11 @@ import {
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
 import Image from 'next/image'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { assignedTeacherCourseIds, teacherCourseFilter } from '@/lib/courses/teacher-access'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 export default async function TeacherCoursesPage() {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const t = await getTranslations('dashboard.teacher.courses')
     const tArchitect = await getTranslations('courseArchitect')
     const tenantId = await getCurrentTenantId()
@@ -28,7 +30,9 @@ export default async function TeacherCoursesPage() {
         redirect('/auth/login')
     }
 
-    // Get all courses created by this teacher
+    const assignedCourseIds = await assignedTeacherCourseIds(userId, tenantId, supabase)
+
+    // Show authored and explicitly assigned courses without changing authorship.
     const { data: courses } = await supabase
         .from('courses')
         .select(`
@@ -37,7 +41,7 @@ export default async function TeacherCoursesPage() {
             exams:exams(count),
             enrollments:enrollments(count)
         `)
-        .eq('author_id', userId)
+        .or(teacherCourseFilter(userId, assignedCourseIds))
         .eq('tenant_id', tenantId)
         .order('created_at', { ascending: false })
 
@@ -50,12 +54,12 @@ export default async function TeacherCoursesPage() {
                 description={t('description')}
                 actions={
                     <>
-                        <Link href="/dashboard/teacher/courses/ai">
+                        {!isHtsPrivatePreview() && <Link href="/dashboard/teacher/courses/ai">
                             <Button size="sm" variant="outline" className="gap-2">
                                 <IconSparkles className="h-3.5 w-3.5" />
                                 {tArchitect('createWithAi')}
                             </Button>
-                        </Link>
+                        </Link>}
                         <Link href="/dashboard/teacher/courses/new">
                             <Button size="sm" className="gap-2">
                                 <IconPlus className="h-3.5 w-3.5" />

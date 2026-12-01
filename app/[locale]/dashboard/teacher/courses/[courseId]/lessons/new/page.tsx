@@ -15,6 +15,7 @@ import { LessonEditorTour } from '@/components/tours/lesson-editor-tour'
 import { FirstLessonHint } from '@/components/teacher/lesson-editor/first-lesson-hint'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { isTourCompleted, areToursEnabled } from '@/lib/ui-state-keys'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -44,7 +45,7 @@ export default async function NewLessonPage({ params, searchParams }: PageProps)
   ])
 
   if (!course) return notFound()
-  if (course.author_id !== userId && role !== 'admin') return notFound()
+  if (!(await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id }))) return notFound()
 
   // Get the next sequence number
   const [{ data: lessons }, uiState] = await Promise.all([

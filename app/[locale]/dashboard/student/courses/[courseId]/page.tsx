@@ -24,6 +24,7 @@ import { requireCourseAccess } from '@/lib/services/course-access-guard'
 import { getCheckpointLinkedExerciseIds } from '@/lib/checkpoints/load'
 import { loadCourseCommunityEntry } from '@/lib/community/access'
 import { CourseCommunityEntry } from '@/components/community/course-community-entry'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -47,12 +48,12 @@ export default async function CourseOverviewPage({ params }: PageProps) {
   // the entitlement gate below still runs for every course that exists.
   const { data: course, error } = await supabase
     .from('courses')
-    .select('course_id, title, description, thumbnail_url, author_id')
+    .select('course_id, title, description, thumbnail_url, author_id, status')
     .eq('course_id', numericCourseId)
     .eq('tenant_id', tenantId)
     .maybeSingle()
 
-  if (error || !course) {
+  if (error || !course || course.status !== 'published') {
     if (error) console.error('Error fetching course:', error)
     notFound()
   }
@@ -123,7 +124,9 @@ export default async function CourseOverviewPage({ params }: PageProps) {
       .order('created_at', { ascending: false }),
     // #868: after the access gate above, so only a viewer who can open the
     // course feed ever gets a link to it.
-    loadCourseCommunityEntry({ tenantId, viewerId: userId, courseId: numericCourseId }),
+    isHtsPrivatePreview()
+      ? Promise.resolve(null)
+      : loadCourseCommunityEntry({ tenantId, viewerId: userId, courseId: numericCourseId }),
   ])
 
   const authorProfile = authorData
@@ -249,7 +252,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
                 />
               </div>
             </div>
-            {communityEntry.enabled && (
+            {communityEntry?.enabled === true && 'activity' in communityEntry && (
               <CourseCommunityEntry
                 href={`/dashboard/student/courses/${courseId}/community`}
                 activity={communityEntry.activity}

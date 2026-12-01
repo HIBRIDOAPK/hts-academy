@@ -6,6 +6,7 @@ import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { getActiveMemberRole } from '@/lib/supabase/get-user-role'
 import { signLessonResourceDownload } from '@/lib/lessons/resource-download'
 import { nanoid } from 'nanoid'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 const ALLOWED_TYPES = [
@@ -41,10 +42,15 @@ async function verifyLessonOwnership(lessonId: number) {
   if (!lesson) throw new Error('Lesson not found')
 
   const course = lesson.courses as unknown as { author_id: string | null } | null
-  const isOwner = course?.author_id === userId
-  const isAdmin = role === 'admin'
+  const isManager = course && await canManageCourse({
+    courseId: lesson.course_id,
+    tenantId,
+    userId,
+    role,
+    authorId: course.author_id,
+  })
 
-  if (!isAdmin && !(role === 'teacher' && isOwner)) {
+  if (!isManager) {
     throw new Error('Access denied')
   }
 
@@ -155,10 +161,17 @@ export async function deleteLessonResource(
 
     const course = (resource.lessons as unknown as { courses: { author_id: string | null } | null } | null)
       ?.courses
-    const isOwner = course?.author_id === userId
-    const isAdmin = role === 'admin'
+    const courseId = (resource.lessons as unknown as { course_id: number } | null)?.course_id
+    const isManager = courseId != null && course && await canManageCourse({
+      courseId,
+      tenantId,
+      userId,
+      role,
+      authorId: course.author_id,
+      client: adminClient,
+    })
 
-    if (!isAdmin && !(role === 'teacher' && isOwner)) {
+    if (!isManager) {
       return { success: false, error: 'Access denied' }
     }
 
@@ -274,10 +287,7 @@ export async function toggleSequentialCompletion(
 
     if (!course) return { success: false, error: 'Course not found' }
 
-    const isOwner = course.author_id === userId
-    const isAdmin = role === 'admin'
-
-    if (!isAdmin && !(role === 'teacher' && isOwner)) {
+    if (!(await canManageCourse({ courseId, tenantId, userId, role, authorId: course.author_id }))) {
       return { success: false, error: 'Access denied' }
     }
 

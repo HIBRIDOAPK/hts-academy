@@ -19,6 +19,8 @@ const ExamBuilder = dynamic(
   }
 )
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string; examId: string }>
@@ -38,13 +40,13 @@ export default async function EditExamPage({ params }: PageProps) {
   // Verify course ownership
   const { data: course } = await supabase
     .from('courses')
-    .select('course_id, title')
+    .select('course_id, title, author_id')
     .eq('course_id', parseInt(courseId))
-    .eq('author_id', userId)
     .eq('tenant_id', tenantId)
     .single()
 
-  if (!course) {
+  const role = await getUserRole()
+  if (!course || !(await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id }))) {
     notFound()
   }
 

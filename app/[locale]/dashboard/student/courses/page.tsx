@@ -112,7 +112,7 @@ export default async function MyCoursesPage() {
     // Assemble enriched enrollments
     for (const enrollment of enrollments) {
       const course = courseMap.get(enrollment.course_id)
-      if (!course) continue
+      if (!course || course.status !== 'published') continue
 
       const courseLessons = lessonsByCourse.get(course.course_id) || []
       const courseExams = examsByCourse.get(course.course_id) || []

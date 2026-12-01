@@ -9,6 +9,7 @@ const AristotlePanel = dynamic(
   () => import('@/components/aristotle/aristotle-panel').then(m => m.AristotlePanel),
 )
 import { AristotleContextSetter } from '@/components/aristotle/aristotle-context-setter'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface LayoutProps {
     children: React.ReactNode
@@ -23,7 +24,11 @@ export default async function StudentCourseLayout({ children, params }: LayoutPr
 
     // Check if Aristotle is enabled and get persona
     // Hide the trigger/panel when the school has no AI key: BYOK, no platform fallback.
-    const [{ data: tutorConfig }, aiConfigured] = await Promise.all([
+    const htsPreview = isHtsPrivatePreview()
+    const [{ data: tutorConfig }, aiConfigured] = htsPreview ? [
+        { data: null },
+        false,
+    ] : await Promise.all([
         supabase
             .from('course_ai_tutors')
             .select('enabled, persona')

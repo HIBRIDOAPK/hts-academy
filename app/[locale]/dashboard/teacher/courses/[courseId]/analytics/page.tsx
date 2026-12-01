@@ -19,6 +19,8 @@ import { getConfusionHotspots, type Hotspot } from '@/lib/analytics/confusion-ho
 import { getAnalyticsTier, getTenantPlan } from '@/lib/plans/server'
 import { UpgradeNudge } from '@/components/shared/upgrade-nudge'
 import { HotspotScopeBadge, SeverityBar, DifficultyDelta } from '@/components/teacher/analytics-cells'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string; locale: string }>
@@ -103,7 +105,8 @@ export default async function CourseAnalyticsPage({ params, searchParams }: Page
 
   // Same ownership rule the rest of the teacher course area uses: analytics
   // expose every student's results, so a non-author teacher must not see them.
-  if (!course || course.author_id !== userId) {
+  const role = await getUserRole()
+  if (!course || !(await canManageCourse({ courseId: courseIdNum, tenantId, userId, role, authorId: course.author_id }))) {
     return (
       <PageShell variant="wide">
         <Card className="border-destructive">

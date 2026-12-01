@@ -15,6 +15,7 @@ import { CertificatePreview } from '@/components/teacher/certificate-preview'
 import { IssueCertificateButton } from '@/components/teacher/issue-certificate-button'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
 import { DEFAULT_CERTIFICATE_DESIGN } from '@/lib/certificates/default-design'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -41,10 +42,9 @@ export default async function CertificatesPage({ params }: PageProps) {
 
   if (!course) notFound()
 
-  const isOwner = course.author_id === userId
-  const isAdmin = role === 'admin'
+  const isManager = await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id })
 
-  if (!isOwner && !isAdmin) {
+  if (!isManager) {
     return (
       <PageShell variant="form">
         <h1 className="text-2xl font-bold text-destructive mb-2">{t('accessDenied')}</h1>

@@ -17,6 +17,7 @@ import { reconcileAccessCutoffSafely } from '@/lib/billing/access-cutoff'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import { track, safeAnalytics } from '@/lib/analytics/server'
 import { evaluateSchoolActivation } from '@/lib/analytics/activation'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 export interface CourseFormData {
   title: string
@@ -235,7 +236,8 @@ export async function updateCourse(courseId: number, courseData: CourseFormData)
   // Verify course belongs to user or user is admin. `status` and `created_at`
   // ride along for the `course_published` transition check below — this select
   // already happens, so detecting the transition costs no extra round trip.
-  const { data: existingCourse } = await supabase
+  const adminClient = createAdminClient()
+  const { data: existingCourse } = await adminClient
     .from('courses')
     .select('author_id, tenant_id, status, created_at')
     .eq('course_id', courseId)
@@ -246,12 +248,18 @@ export async function updateCourse(courseId: number, courseData: CourseFormData)
     throw new Error('Course not found')
   }
 
-  if (role !== 'admin' && existingCourse.author_id !== user.id) {
-    throw new Error('Unauthorized: You can only update your own courses')
+  if (!(await canManageCourse({
+    courseId,
+    tenantId,
+    userId: user.id,
+    role,
+    authorId: existingCourse.author_id,
+    client: adminClient,
+  }))) {
+    throw new Error('Unauthorized: You can only update courses assigned to you')
   }
 
   // Use admin client — auth and ownership validated above, JWT tenant_role may be stale
-  const adminClient = createAdminClient()
   const { error } = await adminClient
     .from('courses')
     .update({

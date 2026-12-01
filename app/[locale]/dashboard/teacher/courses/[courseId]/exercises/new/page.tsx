@@ -17,6 +17,8 @@ const ExerciseBuilder = dynamic(
   }
 )
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -32,13 +34,13 @@ export default async function NewExercisePage({ params }: PageProps) {
 
   const { data: course } = await supabase
     .from('courses')
-    .select('course_id, title')
+    .select('course_id, title, author_id')
     .eq('course_id', parseInt(courseId))
-    .eq('author_id', userId)
     .eq('tenant_id', tenantId)
     .single()
 
-  if (!course) return notFound()
+  const role = await getUserRole()
+  if (!course || !(await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id }))) return notFound()
 
   return (
     <PageShell variant="form">

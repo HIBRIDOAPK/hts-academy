@@ -14,6 +14,7 @@ import { certificateIssuedTemplate } from '@/lib/email/templates/certificate-iss
 import { getSchoolBrand } from '@/lib/themes/school-brand'
 import { track } from '@/lib/analytics/server'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -80,7 +81,13 @@ export async function POST(request: NextRequest) {
       }
 
       // Verify teacher owns this course (unless admin)
-      if (tenantUser?.role !== 'admin' && course.author_id !== user.id) {
+      if (!(await canManageCourse({
+        courseId: Number(courseId),
+        tenantId,
+        userId: user.id,
+        role: tenantUser?.role ?? null,
+        authorId: course.author_id,
+      }))) {
         return NextResponse.json({ error: 'Not authorized for this course' }, { status: 403 })
       }
     } else {
@@ -124,7 +131,10 @@ export async function POST(request: NextRequest) {
 
     // The database is the sole issuer. No client-provided certificate row,
     // no fallback to lesson counts when exam eligibility cannot be verified.
-    const { data, error: issuanceError } = await supabase.rpc('issue_certificate_if_eligible', {
+    // Teacher issuance uses the service client only after the explicit role and
+    // course-assignment check above. Self-service remains under the student's RLS.
+    const issuanceClient = isTeacherIssue ? createAdminClient() : supabase
+    const { data, error: issuanceError } = await issuanceClient.rpc('issue_certificate_if_eligible', {
       p_user_id: studentId,
       p_course_id: Number(courseId),
     })

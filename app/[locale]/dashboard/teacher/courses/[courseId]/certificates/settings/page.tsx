@@ -14,6 +14,7 @@ import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { getUserRole } from '@/lib/supabase/get-user-role'
 import { getCertificateTier } from '@/lib/plans/server'
 import { getSchoolBrand } from '@/lib/themes/school-brand'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
     params: Promise<{ courseId: string }>
@@ -39,10 +40,9 @@ export default async function CertificateSettingsPage({ params }: PageProps) {
 
     if (!course) notFound()
 
-    const isOwner = course.author_id === userId
-    const isAdmin = role === 'admin'
+    const isManager = await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id })
 
-    if (!isOwner && !isAdmin) {
+    if (!isManager) {
         redirect(`/dashboard/teacher/courses/${courseId}`)
     }
 

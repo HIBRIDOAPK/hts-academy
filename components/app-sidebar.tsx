@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/collapsible"
 import { useTenant } from "@/components/tenant/tenant-provider"
 import { HTS_PREVIEW_BRAND } from "@/lib/themes/hts-preview"
+import type { InstitutionFeatureFlags } from "@/lib/hts/features"
 import { useLogout } from "@/hooks/use-logout"
 import { useActiveNav } from "@/hooks/use-active-nav"
 import { useNotificationCounts } from "@/components/notifications/notification-counts"
@@ -103,6 +104,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
     challengesEnabled?: boolean
     /** Avoid speculative server requests on the resource-limited HTS Worker. */
     privatePreview?: boolean
+    features: InstitutionFeatureFlags
 }
 
 function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boolean }) {
@@ -201,7 +203,7 @@ function NavSubEntry({ sub, active, privatePreview }: { sub: NavSubItem; active:
     )
 }
 
-export function AppSidebar({ userRole, challengesEnabled = false, privatePreview = false, ...props }: AppSidebarProps) {
+export function AppSidebar({ userRole, challengesEnabled = false, privatePreview = false, features, ...props }: AppSidebarProps) {
     const locale = useLocale()
     const t = useTranslations('sidebar')
     const tenant = useTenant()
@@ -225,13 +227,13 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
                         { title: t('myCourses'), href: "/dashboard/teacher/courses", tourId: 'sidebar-courses' },
                         { title: t('enrollments'), href: "/dashboard/admin/enrollments" },
                         { title: t('categories'), href: "/dashboard/admin/categories" },
-                        { title: t('challenges'), href: "/dashboard/teacher/challenges" },
+                        ...(features.challenges ? [{ title: t('challenges'), href: "/dashboard/teacher/challenges" }] : []),
                     ],
                 },
                 {
                     title: t('people'), href: "/dashboard/admin/users", icon: IconUsers,
                     items: [
-                        { title: t('community'), href: "/dashboard/admin/community", badgeKey: 'community' },
+                        ...(features.community ? [{ title: t('community'), href: "/dashboard/admin/community", badgeKey: 'community' as const }] : []),
                     ],
                 },
                 {
@@ -272,10 +274,10 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
             teacher: [
                 { title: t('dashboard'), href: "/dashboard/teacher", icon: IconDashboard },
                 { title: t('myCourses'), href: "/dashboard/teacher/courses", icon: IconBook, tourId: 'sidebar-courses' },
-                { title: t('challenges'), href: "/dashboard/teacher/challenges", icon: IconTrophy },
-                { title: t('community'), href: "/dashboard/teacher/community", icon: IconMessages, badgeKey: 'community' },
-                { title: t('revenue'), href: "/dashboard/teacher/revenue", icon: IconCurrencyDollar },
-                { title: t('apiTokens'), href: "/dashboard/teacher/api-tokens", icon: IconKey },
+                ...(features.challenges ? [{ title: t('challenges'), href: "/dashboard/teacher/challenges", icon: IconTrophy }] : []),
+                ...(features.community ? [{ title: t('community'), href: "/dashboard/teacher/community", icon: IconMessages, badgeKey: 'community' as const }] : []),
+                ...(features.teacherRevenue ? [{ title: t('revenue'), href: "/dashboard/teacher/revenue", icon: IconCurrencyDollar }] : []),
+                ...(features.teacherApiTokens ? [{ title: t('apiTokens'), href: "/dashboard/teacher/api-tokens", icon: IconKey }] : []),
             ],
             student: [
                 { title: t('dashboard'), href: "/dashboard/student", icon: IconDashboard },
@@ -294,22 +296,30 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
                         { title: t('courseCatalog'), href: "/courses" },
                     ],
                 },
-                { title: t('community'), href: "/dashboard/student/community", icon: IconMessages, badgeKey: 'community' },
-                { title: t('challenges'), href: "/dashboard/student/challenges", icon: IconTrophy },
-                { title: t('groups'), href: "/dashboard/student/groups", icon: IconUsersGroup },
-                ...(!privatePreview ? [{ title: t('aiAssistant'), href: "/dashboard/student/ai-assistant", icon: IconSparkles }] : []),
+                ...(features.community ? [{ title: t('community'), href: "/dashboard/student/community", icon: IconMessages, badgeKey: 'community' as const }] : []),
+                ...(features.challenges ? [{ title: t('challenges'), href: "/dashboard/student/challenges", icon: IconTrophy }] : []),
+                ...(features.groups ? [{ title: t('groups'), href: "/dashboard/student/groups", icon: IconUsersGroup }] : []),
+                ...(features.ai ? [{ title: t('aiAssistant'), href: "/dashboard/student/ai-assistant", icon: IconSparkles }] : []),
                 {
                     title: t('myBilling'), href: "/dashboard/student/billing", icon: IconReceipt,
                     items: [
                         { title: t('myPayments'), href: "/dashboard/student/payments" },
                     ],
                 },
-                { title: t('pointStore'), href: "/dashboard/student/store", icon: IconCoins },
+                ...(features.advancedGamification ? [{ title: t('pointStore'), href: "/dashboard/student/store", icon: IconCoins }] : []),
             ],
         }
 
         return withoutChallenges(items[userRole] || [], challengesEnabled)
-    }, [userRole, t, challengesEnabled, privatePreview, locale])
+    }, [userRole, t, challengesEnabled, privatePreview, locale, features])
+
+    const roleLabel = userRole === 'teacher'
+        ? (locale === 'es' ? 'DOCENTE' : 'TEACHER')
+        : userRole === 'student'
+            ? (locale === 'es' ? 'ESTUDIANTE' : 'STUDENT')
+            : userRole === 'admin'
+                ? (locale === 'es' ? 'ADMINISTRACIÓN' : 'ADMIN')
+                : t('guest').toUpperCase()
 
     return (
         <Sidebar collapsible="icon" {...props}>
@@ -333,7 +343,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
                             </div>
                             <div className="flex flex-col gap-0.5 leading-none">
                                 <span className="font-semibold" data-testid="sidebar-platform">{schoolName}</span>
-                                <span className="text-xs text-muted-foreground uppercase" data-testid="sidebar-role">{userRole || t('guest')}</span>
+                                <span className="text-xs text-muted-foreground uppercase" data-testid="sidebar-role">{roleLabel}</span>
                             </div>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

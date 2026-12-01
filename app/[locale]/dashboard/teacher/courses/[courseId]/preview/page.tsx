@@ -13,6 +13,8 @@ import { getTranslations } from 'next-intl/server'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { PageShell } from '@/components/dashboard/page-shell'
 import { PreviewBanner } from '@/components/teacher/preview-banner'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -36,14 +38,14 @@ export default async function CoursePreviewPage({ params }: PageProps) {
     .from('courses')
     .select('course_id, title, description, thumbnail_url, author_id')
     .eq('course_id', numericCourseId)
-    .eq('author_id', userId)
     .eq('tenant_id', tenantId)
     .single()
 
   if (error) {
     console.error('Error fetching course for preview:', error)
   }
-  if (error || !course) {
+  const role = await getUserRole()
+  if (error || !course || !(await canManageCourse({ courseId: numericCourseId, tenantId, userId, role, authorId: course?.author_id }))) {
     notFound()
   }
 

@@ -16,6 +16,7 @@ import { NotificationBell } from "@/components/notification-bell"
 import { NotificationCountsProvider } from "@/components/notifications/notification-counts"
 import type { Metadata } from "next"
 import { isHtsPrivatePreview } from "@/lib/themes/hts-preview"
+import { institutionFeatureFlags } from "@/lib/hts/features"
 
 export const metadata: Metadata = {
     robots: { index: false, follow: false },
@@ -27,12 +28,14 @@ export default async function DashboardLayout({
     children: React.ReactNode
 }) {
     // Independent, request-local reads; preserve all existing access and fee notices.
+    const privatePreview = isHtsPrivatePreview()
+    const features = institutionFeatureFlags(privatePreview)
     const [role, user, challengesEnabled] = await Promise.all([
         getUserRole(),
         getSessionUser(),
-        getCurrentTenantId()
+        features.challenges ? getCurrentTenantId()
             .then((tenantId) => loadChallengesEnabled(createAdminClient(), tenantId))
-            .catch(() => false),
+            .catch(() => false) : Promise.resolve(false),
     ])
 
     return (
@@ -40,7 +43,7 @@ export default async function DashboardLayout({
         // header bell (#870).
         <NotificationCountsProvider userId={user?.id ?? null}>
             <SidebarProvider>
-                <AppSidebar userRole={role} challengesEnabled={challengesEnabled} privatePreview={isHtsPrivatePreview()} />
+                <AppSidebar userRole={role} challengesEnabled={challengesEnabled} privatePreview={privatePreview} features={features} />
                 <SidebarInset>
                     <header className="flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-4">
                         <SidebarTrigger className="-ml-1" />
@@ -53,7 +56,7 @@ export default async function DashboardLayout({
                                 `lg` the same card is reachable in the avatar
                                 dropdown (see components/user-nav.tsx), so the two
                                 breakpoints must stay in lockstep. */}
-                            {role === 'student' && (
+                            {role === 'student' && features.advancedGamification && (
                                 <div className="hidden lg:block">
                                     <GamificationHeaderCard />
                                 </div>

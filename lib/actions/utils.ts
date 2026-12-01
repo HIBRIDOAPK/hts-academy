@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/server'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { getUserRole } from '@/lib/supabase/get-user-role'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 // Re-export ActionResult from its canonical location
 export type { ActionResult } from '@/lib/supabase/admin'
 
@@ -96,7 +98,8 @@ export async function verifyCourseOwnership(
   ctx: AuthContext,
   courseId: number
 ): Promise<{ course_id: number; author_id: string }> {
-  const { data: course } = await ctx.supabase
+  const admin = createAdminClient()
+  const { data: course } = await admin
     .from('courses')
     .select('course_id, author_id')
     .eq('course_id', courseId)
@@ -107,8 +110,15 @@ export async function verifyCourseOwnership(
     throw new Error('Course not found')
   }
 
-  if (ctx.role !== 'admin' && course.author_id !== ctx.userId) {
-    throw new Error('Unauthorized: You can only modify your own courses')
+  if (!(await canManageCourse({
+    courseId,
+    tenantId: ctx.tenantId,
+    userId: ctx.userId,
+    role: ctx.role,
+    authorId: course.author_id,
+    client: admin,
+  }))) {
+    throw new Error('Unauthorized: You can only modify courses assigned to you')
   }
 
   return course

@@ -8,6 +8,7 @@ import { cookieDomainForHost } from '@/lib/tenant/cookie-domain'
 import { guardChallengePath } from '@/lib/challenges/proxy-guard'
 import { createServerClient } from '@supabase/ssr'
 import { locales, defaultLocale } from './i18n'
+import { htsDisabledPath } from '@/lib/hts/features'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -182,6 +183,15 @@ export default async function proxy(request: NextRequest) {
     if (isSignup || isCreateSchool) {
       const locale = hasLocale ? parts[0] : defaultLocale
       return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/auth/login`), 307)
+    }
+
+    const disabledKind = htsDisabledPath(pathname)
+    if (disabledKind === 'api') {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    if (disabledKind === 'page') {
+      const locale = hasLocale ? parts[0] : defaultLocale
+      return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard`), 307)
     }
   }
 

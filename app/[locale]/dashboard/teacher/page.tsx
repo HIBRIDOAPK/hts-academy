@@ -16,7 +16,6 @@ import {
   IconChartBar,
   IconCalendar,
   IconArrowRight,
-  IconCurrencyDollar,
   IconBolt
 } from '@tabler/icons-react'
 import * as motion from 'motion/react-client'
@@ -31,6 +30,9 @@ import { PromptsToGradeCard } from '@/components/community/prompts-to-grade-card
 import { TeacherDashboardTour } from '@/components/tours/teacher-dashboard-tour'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { isTourCompleted, areToursEnabled, isChecklistDismissed, checklistStateKey } from '@/lib/ui-state-keys'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { institutionFeatureFlags } from '@/lib/hts/features'
+import { assignedTeacherCourseIds, teacherCourseFilter } from '@/lib/courses/teacher-access'
 
 interface EnrollmentActivity {
   enrollment_date: string
@@ -48,7 +50,10 @@ export default async function TeacherDashboard() {
     redirect('/auth/login')
   }
 
-  // 1. Get courses first (to avoid complex join errors)
+  const features = institutionFeatureFlags(isHtsPrivatePreview())
+  const assignedCourseIds = await assignedTeacherCourseIds(userId, tenantId, supabase)
+
+  // Authorship remains intact; explicit active assignments extend the teacher's scope.
   const { data: coursesData, error: coursesError } = await supabase
     .from('courses')
     .select(`
@@ -56,7 +61,7 @@ export default async function TeacherDashboard() {
             lessons(id),
             exams(exam_id)
         `)
-    .eq('author_id', userId)
+    .or(teacherCourseFilter(userId, assignedCourseIds))
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })
 
@@ -144,12 +149,12 @@ export default async function TeacherDashboard() {
           description={t('subtitle')}
           actions={
             <>
-              <Link href="/dashboard/teacher/templates">
+              {features.promptTemplates && <Link href="/dashboard/teacher/templates">
                 <Button variant="outline" size="sm" className="gap-2">
                   <IconTemplate className="h-3.5 w-3.5" />
                   {t('promptTemplates')}
                 </Button>
-              </Link>
+              </Link>}
               <Link href="/dashboard/teacher/courses/new" data-tour="sidebar-create-course">
                 <Button size="sm" className="gap-2">
                   <IconPlus className="h-3.5 w-3.5" />
@@ -242,16 +247,16 @@ export default async function TeacherDashboard() {
       </div>
 
       {/* Unanswered questions in the teacher's courses (#875) */}
-      <Suspense fallback={null}>
+      {features.community && <Suspense fallback={null}>
         <UnansweredQuestionsCard tenantId={tenantId} courses={courses} />
-      </Suspense>
+      </Suspense>}
 
       {/* Answers to graded discussion prompts waiting for a grade (#873) */}
-      <Suspense fallback={null}>
+      {features.community && <Suspense fallback={null}>
         <PromptsToGradeCard tenantId={tenantId} courses={courses} />
-      </Suspense>
+      </Suspense>}
 
-      {totalCourses === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
+      {features.ai && totalCourses === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
 
       {/* Getting Started Checklist — shown until dismissed */}
       <OnboardingChecklist

@@ -12,6 +12,8 @@ import { AristotleConfig } from '@/components/teacher/aristotle-config'
 import { buildAristotleProviders } from '@/lib/ai/aristotle-model-state'
 import { SequentialCompletionToggle } from '@/components/teacher/sequential-completion-toggle'
 import { Separator } from '@/components/ui/separator'
+import { canManageCourse } from '@/lib/courses/teacher-access'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -43,10 +45,10 @@ export default async function CourseSettingsPage({ params }: PageProps) {
     notFound()
   }
 
-  const isOwner = course.author_id === userId
-  const isAdmin = role === 'admin'
+  const isManager = await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id })
+  const canDelete = role === 'admin' || course.author_id === userId
 
-  if (!isOwner && !isAdmin) {
+  if (!isManager) {
     return (
       <PageShell variant="form">
         <h1 className="text-2xl font-bold text-destructive">{t('accessDenied')}</h1>
@@ -58,9 +60,10 @@ export default async function CourseSettingsPage({ params }: PageProps) {
     )
   }
 
-  // Get categories and Aristotle config in parallel
+  const htsPreview = isHtsPrivatePreview()
+  // Get categories and optional AI configuration in parallel.
   const [{ data: categories }, { data: aristotleConfig }, aristotleProviders] = await Promise.all([
-    supabase
+    htsPreview ? Promise.resolve({ data: null }) : supabase
       .from('course_categories')
       .select('id, name')
       .eq('tenant_id', tenantId)
@@ -72,7 +75,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
       .eq('tenant_id', tenantId)
       .single(),
     // Ownership is established above; reuses this page's reads instead of re-authorizing in an action.
-    buildAristotleProviders(tenantId),
+    htsPreview ? Promise.resolve([]) : buildAristotleProviders(tenantId),
   ])
 
   return (
@@ -97,9 +100,7 @@ export default async function CourseSettingsPage({ params }: PageProps) {
         initialValue={course.require_sequential_completion ?? false}
       />
 
-      <Separator />
-
-      {/* Aristotle AI Tutor */}
+      {!htsPreview && <><Separator />
       <AristotleConfig
         courseId={parseInt(courseId)}
         tenantId={tenantId}
@@ -111,18 +112,16 @@ export default async function CourseSettingsPage({ params }: PageProps) {
               ? { provider: aristotleConfig.provider, model: aristotleConfig.model }
               : null,
         }}
-      />
-
-      <Separator />
+      /></>}
 
       {/* Danger Zone */}
-      <div className="rounded-lg border border-destructive/30 p-6">
+      {canDelete && <><Separator /><div className="rounded-lg border border-destructive/30 p-6">
         <h2 className="text-lg font-semibold text-destructive mb-1">{t('dangerZone')}</h2>
         <p className="text-sm text-muted-foreground mb-4">
           {t('dangerZoneDesc')}
         </p>
         <CourseDeleteButton courseId={parseInt(courseId)} courseTitle={course.title} />
-      </div>
+      </div></>}
     </PageShell>
   )
 }

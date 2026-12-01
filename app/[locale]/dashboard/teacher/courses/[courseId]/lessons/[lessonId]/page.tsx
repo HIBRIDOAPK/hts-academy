@@ -18,6 +18,7 @@ import { LessonEditorTour } from '@/components/tours/lesson-editor-tour'
 import { FirstLessonHint } from '@/components/teacher/lesson-editor/first-lesson-hint'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { isTourCompleted, areToursEnabled } from '@/lib/ui-state-keys'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string; lessonId: string }>
@@ -51,7 +52,7 @@ export default async function EditLessonPage({ params, searchParams }: PageProps
   if (!course) {
     notFound()
   }
-  if (course.author_id !== userId && role !== 'admin') {
+  if (!(await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id }))) {
     notFound()
   }
 

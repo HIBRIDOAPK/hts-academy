@@ -28,6 +28,8 @@ import { getChallengesEnabled } from '@/app/actions/challenge-links'
 import { isChallengeableType } from '@/lib/challenges/types'
 import { ChallengeableToggle } from '@/components/challenges/challengeable-toggle'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { canManageCourse } from '@/lib/courses/teacher-access'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ courseId: string; exerciseId: string }>
@@ -67,10 +69,9 @@ export default async function EditExercisePage({ params }: PageProps) {
 
   if (!course) return notFound()
 
-  const isOwner = course.author_id === userId
-  const isAdmin = role === 'admin'
+  const isManager = await canManageCourse({ courseId: course.course_id, tenantId, userId, role, authorId: course.author_id })
 
-  if (!isOwner && !isAdmin) {
+  if (!isManager) {
     return (
       <PageShell variant="reading">
         <h1 className="text-2xl font-bold text-destructive mb-2">{t('accessDenied')}</h1>
@@ -105,12 +106,12 @@ export default async function EditExercisePage({ params }: PageProps) {
         }
       />
 
-      <ChallengeableToggle
+      {!isHtsPrivatePreview() && <ChallengeableToggle
         exerciseId={exercise.id}
         initialValue={exercise.is_challengeable === true}
         challengesEnabled={await getChallengesEnabled()}
         supportedType={isChallengeableType(exercise.exercise_type)}
-      />
+      />}
 
       <ExerciseBuilder
         courseId={parseInt(courseId)}

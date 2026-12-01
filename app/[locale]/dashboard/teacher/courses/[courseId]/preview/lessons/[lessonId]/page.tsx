@@ -12,6 +12,8 @@ import { TaskInstructions } from '@/components/student/task-instructions'
 import { PreviewLessonSidebar } from './preview-lesson-sidebar'
 import { parseStructuredRequirements, structuredRequirementsSummary } from '@/lib/ai/lesson-requirements'
 import Link from 'next/link'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 interface PageProps {
   params: Promise<{ courseId: string; lessonId: string }>
@@ -32,13 +34,13 @@ export default async function LessonPreviewPage({ params }: PageProps) {
   // Verify teacher owns this course
   const { data: courseCheck } = await supabase
     .from('courses')
-    .select('course_id')
+    .select('course_id, author_id')
     .eq('course_id', parseInt(courseId))
-    .eq('author_id', userId)
     .eq('tenant_id', tenantId)
     .single()
 
-  if (!courseCheck) {
+  const role = await getUserRole()
+  if (!courseCheck || !(await canManageCourse({ courseId: courseCheck.course_id, tenantId, userId, role, authorId: courseCheck.author_id }))) {
     notFound()
   }
 

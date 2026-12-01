@@ -11,6 +11,8 @@ import {
 } from '@tabler/icons-react'
 import ExerciseManageList, { type ManagedExercise } from '@/components/teacher/exercise-manage-list'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { getUserRole } from '@/lib/supabase/get-user-role'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 export default async function ExercisesPage({ params }: { params: Promise<{ courseId: string }> }) {
   const supabase = await createClient()
@@ -26,11 +28,11 @@ export default async function ExercisesPage({ params }: { params: Promise<{ cour
     .from('courses')
     .select('*')
     .eq('course_id', courseId)
-    .eq('author_id', userId)
     .eq('tenant_id', tenantId)
     .single()
 
-  if (!course) return notFound()
+  const role = await getUserRole()
+  if (!course || !(await canManageCourse({ courseId: Number(courseId), tenantId, userId, role, authorId: course.author_id }))) return notFound()
 
   // Fetch exercises
   const { data: exercises } = await supabase

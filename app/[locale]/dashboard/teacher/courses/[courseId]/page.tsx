@@ -59,6 +59,8 @@ import { hasVisibleCoursePosts, isCommunityEnabled } from '@/lib/community/acces
 import { CourseWelcomePrompt } from '@/components/community/course-welcome-prompt'
 import { getLessonPromptCounts } from '@/lib/community/lesson-prompts'
 import { AddDiscussionPromptTrigger, DiscussionPromptShortcuts } from '@/components/community/discussion-prompt-shortcuts'
+import { canManageCourse } from '@/lib/courses/teacher-access'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -138,9 +140,15 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // server actions (`verifyCourseOwnership`) already apply.
   const role = await getUserRole()
   const isOwner = course.author_id === userId
-  const isAdmin = role === 'admin'
+  const isManager = await canManageCourse({
+    courseId: course.course_id,
+    tenantId,
+    userId,
+    role,
+    authorId: course.author_id,
+  })
 
-  if (!isOwner && !isAdmin) {
+  if (!isManager) {
     return (
       <PageShell variant="form">
         <Card>
@@ -165,13 +173,16 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // Course community (#868): started here, awaited after the batch below.
   // The welcome offer is for the author of a published course, not for an
   // admin browsing someone else's; the feed count is only read when it could show.
-  const communityEnabledP = isCommunityEnabled(tenantId)
+  const htsPreview = isHtsPrivatePreview()
+  const communityEnabledP = htsPreview ? Promise.resolve(false) : isCommunityEnabled(tenantId)
   const welcomeEligible = course.status === 'published' && isOwner
   const feedHasPostsP = welcomeEligible
     ? hasVisibleCoursePosts({ tenantId, courseId: course.course_id })
     : Promise.resolve(null)
   // Discussion prompts per lesson (#869); null when the plan has no community.
-  const promptCountsPromise = getLessonPromptCounts(supabase, { tenantId, courseId: parseInt(courseId) })
+  const promptCountsPromise = htsPreview
+    ? Promise.resolve(null)
+    : getLessonPromptCounts(supabase, { tenantId, courseId: parseInt(courseId) })
 
   // Fetch all related data in parallel
   const [lessonsRes, exercisesRes, examsRes, enrollmentsRes, certificateTemplateRes, issuedCertificatesRes, uiState] = await Promise.all([
@@ -325,7 +336,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
             description={t('enrolledCount', { count: enrollments.length })}
             actions={
               <>
-                <AiSetupGate><AiEditSheet scope={{ type: 'course', courseId: course.course_id }} /></AiSetupGate>
+                {!htsPreview && <AiSetupGate><AiEditSheet scope={{ type: 'course', courseId: course.course_id }} /></AiSetupGate>}
                 {course.status === 'published' && (
                   <ShareButton path={`/courses/${course.course_id}`} title={course.title} />
                 )}
@@ -491,7 +502,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                           <IconPlus className="h-4 w-4" />
                           {t('curriculum.createFirst')}
                         </Button>
-                        <GenerateLessonsButton courseId={course.course_id} />
+                        {!htsPreview && <GenerateLessonsButton courseId={course.course_id} />}
                       </div>
                     </CardContent>
                   </Card>
