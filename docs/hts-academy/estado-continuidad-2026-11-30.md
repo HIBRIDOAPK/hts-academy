@@ -62,3 +62,19 @@ Actualizado el 30 de noviembre de 2026. Este documento no contiene secretos, dat
 1. Regenerar desde administración el enlace privado del solicitante aprobado y entregarlo por un canal seguro cuando el propietario lo autorice.
 2. Obtener aprobación docente de HTS-101 y de los cursos antes de admitir estudiantes reales.
 3. Ejecutar el piloto privado controlado y recopilar aceptación académica y comercial; mantener cerrado el registro público hasta una autorización expresa.
+
+
+## Actualización de aceptación V12 — 30 de noviembre de 2026 (Lima)
+
+Esta sección actualiza el estado anterior de V11; se conserva el historial como evidencia.
+
+- Código desplegado: 659554aa35c696e9147cb2f1bbdb3709401572d9. Validaciones GitHub 46565344434, 46565344435, 46565344443 y 46565344447: completadas satisfactoriamente.
+- Cloudflare: compilación 9677962f-0842-4730-b37f-15328888fe78 aprobada. V12 b8eccb0a-a38a-4422-a75d-2b87fe3729b6 activa al 100 % en despliegue 0758f38d-e84c-4d3c-96c8-da788f164634. V11 permanece disponible para recuperación.
+- Historial comparado por identificador de versión: 309 migraciones en GitHub y 309 en Supabase, sin diferencias. Última: 20261130193000_hts_institution_features_and_course_assignments.
+- Tres cursos en borrador, cada uno con una asignación docente activa, seis lecciones y doce materiales. Se conservaron los 36 recursos.
+- Configuración institucional comprobada: Stripe, IA, criptomonedas, comunidad, retos, gamificación avanzada, ingresos del docente, plantillas de prompt y tokens del docente desactivados; acceso estudiantil condicionado a publicación.
+- Pruebas SQL en transacciones de solo lectura, con rol authenticated y contexto JWT simulado de membresías activas: docente asignado ve 3 cursos, 18 lecciones y 36 recursos; estudiante ve 0 borradores, 0 asignaciones docentes y 0 recursos de borradores. No se emitieron tokens ni se modificaron datos. Estas pruebas verifican visibilidad de base de datos, no una sesión HTTP ni el recorrido completo de usuario.
+- Work reportó acceso real a administración y gestión de usuarios en V12; no se volvió a ejecutar esa navegación en esta revisión.
+- Aceptación operativa pendiente: sesiones independientes docente/estudiante, recorrido integral de activación y matrícula con curso de prueba controlado, pagos ficticios y certificados QR, mediciones de navegación y concurrencia, análisis de alcanzabilidad de vulnerabilidades altas. No hay evidencia suficiente de estabilidad bajo carga.
+- Veredicto: V12 desplegada y comprobaciones parciales favorables; NO APTA todavía para piloto privado real. Mantener cursos en borrador, registro público cerrado y no activar cobros ni publicar contenidos. No se realizaron cambios de configuración, datos ni contratación en esta revisión.
+
