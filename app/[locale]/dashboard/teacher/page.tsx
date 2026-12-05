@@ -32,7 +32,7 @@ import { getUiState } from '@/lib/supabase/ui-state'
 import { isTourCompleted, areToursEnabled, isChecklistDismissed, checklistStateKey } from '@/lib/ui-state-keys'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { institutionFeatureFlags } from '@/lib/hts/features'
-import { assignedTeacherCourseIds, teacherCourseFilter } from '@/lib/courses/teacher-access'
+import { TEACHER_ASSIGNMENT_EMBED } from '@/lib/courses/teacher-access'
 
 interface EnrollmentActivity {
   enrollment_date: string
@@ -56,18 +56,22 @@ export default async function TeacherDashboard() {
     supabase.from('profiles').select('full_name').eq('id', userId).single(),
     getUiState(userId),
   ])
-  const assignedCourseIds = await assignedTeacherCourseIds(userId, tenantId, supabase)
-
   // Authorship remains intact; explicit active assignments extend the teacher's scope.
   const { data: coursesData, error: coursesError } = await supabase
     .from('courses')
     .select(`
             course_id, title, thumbnail_url, status,
+            ${TEACHER_ASSIGNMENT_EMBED},
             lessons(count),
-            enrollments(count)
+            enrollments(count),
+            tenant_enrollments:enrollments(count)
         `)
-    .or(teacherCourseFilter(userId, assignedCourseIds))
     .eq('tenant_id', tenantId)
+    .eq('assigned.tenant_id', tenantId)
+    .eq('assigned.teacher_id', userId)
+    .eq('assigned.status', 'active')
+    .eq('tenant_enrollments.tenant_id', tenantId)
+    .or(`author_id.eq.${userId},assigned.not.is.null`)
     .order('created_at', { ascending: false })
 
   if (coursesError) {
@@ -78,7 +82,7 @@ export default async function TeacherDashboard() {
   const courseIds = courses.map(c => c.course_id)
 
   // 2. Fetch other related data in parallel using courseIds
-  const [enrollmentsRes, allEnrollmentsRes, submissionsRes, [profileRes, uiState]] = await Promise.all([
+  const [enrollmentsRes, submissionsRes, [profileRes, uiState]] = await Promise.all([
     // Recent activity enrollments
     courseIds.length > 0
       ? supabase
@@ -93,15 +97,6 @@ export default async function TeacherDashboard() {
         .order('enrollment_date', { ascending: false })
         .limit(5)
       : Promise.resolve({ data: [] }),
-
-    // Total enrollment count across all courses
-    courseIds.length > 0
-      ? supabase
-        .from('enrollments')
-        .select('enrollment_id', { head: true, count: 'exact' })
-        .in('course_id', courseIds)
-        .eq('tenant_id', tenantId)
-      : Promise.resolve({ count: 0 }),
 
     // Submissions for these courses
     courseIds.length > 0
@@ -120,7 +115,7 @@ export default async function TeacherDashboard() {
 
   // Calculate totals
   const totalCourses = courses.length
-  const totalStudents = allEnrollmentsRes.count ?? 0
+  const totalStudents = courses.reduce((total, course) => total + (course.tenant_enrollments?.[0]?.count ?? 0), 0)
   const totalLessons = courses.reduce((acc, c) => acc + (c.lessons?.[0]?.count ?? 0), 0)
   const totalPendingReviews = submissionsRes.count ?? 0
 

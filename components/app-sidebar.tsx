@@ -118,8 +118,12 @@ function NavEntry({ item, privatePreview, onNavigate }: { item: NavItem; private
     const link = (
         <Link href={href} prefetch={privatePreview && !(canPrefetch && intent) ? false : undefined}
             onNavigate={onNavigate}
-            onMouseEnter={canPrefetch ? () => setIntent(true) : undefined}
-            onFocus={canPrefetch ? () => setIntent(true) : undefined} />
+            onPointerEnter={canPrefetch ? (event) => {
+                if (event.pointerType === 'mouse') setIntent(true)
+            } : undefined}
+            onFocus={canPrefetch ? (event) => {
+                if (event.currentTarget.matches(':focus-visible')) setIntent(true)
+            } : undefined} />
     )
     const tourProps = item.tourId ? { 'data-tour': item.tourId } : {}
     const badge = useNavBadge(item.badgeKey)

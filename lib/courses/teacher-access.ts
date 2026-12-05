@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 
+// Empty PostgREST embed supports an authored-or-assigned filter without
+// returning assignment rows or making a separate request for course IDs.
+export const TEACHER_ASSIGNMENT_EMBED = 'assigned:course_teacher_assignments!course_teacher_assignments_course_id_fkey()'
+
 export async function assignedTeacherCourseIds(
   userId: string,
   tenantId: string,

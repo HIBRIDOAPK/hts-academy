@@ -16,6 +16,7 @@ import {
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
 import Image from 'next/image'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
+import { TEACHER_ASSIGNMENT_EMBED } from '@/lib/courses/teacher-access'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 export default async function TeacherCoursesPage() {
@@ -34,7 +35,7 @@ export default async function TeacherCoursesPage() {
     const [{ data: courses, error }, tArchitect] = await Promise.all([
         supabase.from('courses').select(`
             course_id, title, description, status, thumbnail_url, created_at,
-            assigned:course_teacher_assignments!course_teacher_assignments_course_id_fkey(),
+            ${TEACHER_ASSIGNMENT_EMBED},
             lessons:lessons(count),
             exams:exams(count),
             enrollments:enrollments(count)

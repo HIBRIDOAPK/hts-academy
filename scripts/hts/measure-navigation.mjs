@@ -10,6 +10,7 @@ const serviceKey = process.env.HTS_MEASURE_SERVICE_KEY
 const fixtureIds = []
 const loadTargets = []
 const versions = process.env.HTS_MEASURE_VERSIONS?.split(',').filter(Boolean) ?? ['']
+const viewports = process.env.HTS_MEASURE_VIEWPORTS?.split(',') ?? ['desktop', 'mobile']
 const worker = 'hts-academy-preview'
 const checked = ({ data, error }, label) => {
   if (error) throw new Error(label + ': ' + error.code)
@@ -19,6 +20,7 @@ if (!serviceKey || !(base.hostname === 'hts-academy-preview.megamarket-offcial.w
   throw new Error('Requires the authorized HTS project and its private preview')
 }
 if (versions.some(id => id && !/^[0-9a-f-]{36}$/i.test(id))) throw new Error('Invalid Worker version ID')
+if (viewports.some(viewport => !['desktop', 'mobile'].includes(viewport))) throw new Error('Invalid test viewport')
 const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 const password = randomUUID() + 'Aa!9'
 const runId = randomUUID().slice(0, 8)
@@ -80,10 +82,7 @@ try {
     if (role === 'teacher') {
       checked(await db.from('course_teacher_assignments').insert({ tenant_id: tenant, teacher_id: user.id, course_id: course.course_id, status: 'active' }), 'temporary teacher assignment')
     }
-    const scenarios = versions.flatMap(version => [
-      { version, mobile: false },
-      { version, mobile: true },
-    ])
+    const scenarios = versions.flatMap(version => viewports.map(viewport => ({ version, mobile: viewport === 'mobile' })))
     for (const { version, mobile } of scenarios) {
       const context = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
       const versionHeaders = version ? { 'Cloudflare-Workers-Version-Overrides': worker + '="' + version + '"' } : {}
@@ -97,6 +96,7 @@ try {
         if (response.url().startsWith(url + '/auth/v1/token')) authStatuses.push(response.status())
       })
       const prefix = (version ? version.slice(0, 8) + '/' : '') + role + (mobile ? '/mobile' : '/desktop')
+      const activate = locator => mobile ? locator.tap() : locator.click()
       let stage = 'login'
       try {
         await measure(page, prefix + '/login-page', () => page.goto(new URL('/es/auth/login', base).href, { waitUntil: 'domcontentloaded' }), () => page.getByTestId('login-submit').waitFor())
@@ -120,13 +120,13 @@ try {
         stage = 'course-list'
         const mobileSidebar = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
         if (mobile) {
-          await page.locator('[data-sidebar="trigger"]').click()
+          await activate(page.locator('[data-sidebar="trigger"]'))
           await mobileSidebar.waitFor()
         }
         const menu = mobile ? mobileSidebar : page
         const link = menu.locator('a[href="/es/dashboard/' + role + '/courses"]').filter({ visible: true }).first()
         const courseList = { teacher: 'teacher-courses-list', student: 'student-courses-page', admin: 'admin-courses-page' }
-        await measure(page, prefix + '/course-list', () => link.click(), async () => {
+        await measure(page, prefix + '/course-list', () => activate(link), async () => {
           await page.getByTestId(courseList[role]).waitFor()
           if (mobile) await mobileSidebar.waitFor({ state: 'hidden' })
         })
@@ -134,7 +134,7 @@ try {
           stage = 'course-detail'
           const path = '/dashboard/teacher/courses/' + course.course_id
           const detail = page.locator('a[href="' + path + '"], a[href="/es' + path + '"]').filter({ visible: true }).first()
-          await measure(page, prefix + '/course-detail', () => detail.click(), () => page.getByRole('heading', { name: course.title, exact: true }).waitFor())
+          await measure(page, prefix + '/course-detail', () => activate(detail), () => page.getByRole('heading', { name: course.title, exact: true }).waitFor())
           stage = 'exam-tab'
           await measure(page, prefix + '/exam-tab', () => page.getByRole('tab', { name: /exámenes|evaluaciones/i }).click(), () => page.getByRole('tabpanel').getByRole('heading', { name: /exámenes|evaluaciones/i }).waitFor())
         }
