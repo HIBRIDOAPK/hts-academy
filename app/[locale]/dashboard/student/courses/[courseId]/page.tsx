@@ -65,6 +65,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
   const courseSlug = withSlug(course.course_id, course.title)
   if (courseId !== courseSlug) redirect(`/dashboard/student/courses/${courseSlug}`)
 
+  const htsPreview = isHtsPrivatePreview()
   // Fetch all remaining data in parallel
   const [
     { data: authorData },
@@ -110,7 +111,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
       .eq('entity_id', numericCourseId)
       .eq('user_id', userId)
       .single(),
-    supabase
+    htsPreview ? Promise.resolve({ data: null }) : supabase
       .from('course_ai_tutors')
       .select('enabled')
       .eq('course_id', numericCourseId)
@@ -124,7 +125,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
       .order('created_at', { ascending: false }),
     // #868: after the access gate above, so only a viewer who can open the
     // course feed ever gets a link to it.
-    isHtsPrivatePreview()
+    htsPreview
       ? Promise.resolve(null)
       : loadCourseCommunityEntry({ tenantId, viewerId: userId, courseId: numericCourseId }),
   ])

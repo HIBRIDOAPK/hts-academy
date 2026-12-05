@@ -17,6 +17,8 @@ interface LayoutProps {
 }
 
 export default async function StudentCourseLayout({ children, params }: LayoutProps) {
+    if (isHtsPrivatePreview()) return children
+
     const { courseId } = await params
     const supabase = createAdminClient()
     const tenantId = await getCurrentTenantId()
@@ -24,11 +26,7 @@ export default async function StudentCourseLayout({ children, params }: LayoutPr
 
     // Check if Aristotle is enabled and get persona
     // Hide the trigger/panel when the school has no AI key: BYOK, no platform fallback.
-    const htsPreview = isHtsPrivatePreview()
-    const [{ data: tutorConfig }, aiConfigured] = htsPreview ? [
-        { data: null },
-        false,
-    ] : await Promise.all([
+    const [{ data: tutorConfig }, aiConfigured] = await Promise.all([
         supabase
             .from('course_ai_tutors')
             .select('enabled, persona')

@@ -138,6 +138,15 @@ try {
           stage = 'exam-tab'
           await measure(page, prefix + '/exam-tab', () => page.getByRole('tab', { name: /exámenes|evaluaciones/i }).click(), () => page.getByRole('tabpanel').getByRole('heading', { name: /exámenes|evaluaciones/i }).waitFor())
         }
+        if (role === 'student' && !mobile && process.env.HTS_MEASURE_DRAFT_ACCESS === '1') {
+          stage = 'draft-access'
+          const draftUrl = new URL('/es/dashboard/student/courses/' + course.course_id, base)
+          const response = await page.goto(draftUrl.href, { waitUntil: 'load' })
+          const status = response?.status()
+          const denied = status === 404 && !await page.getByRole('heading', { name: course.title, exact: true }).isVisible()
+          console.log(JSON.stringify({ label: prefix + '/draft-access', status, denied }))
+          if (!denied) throw new Error('Expected a 404 for the unpublished course')
+        }
       } catch (error) {
         const current = new URL(page.url())
         console.log(JSON.stringify({ label: prefix, incomplete: true, stage, path: current.hostname === base.hostname ? current.pathname : 'Cloudflare Access or external authentication', reason: error.name, authStatuses }))
