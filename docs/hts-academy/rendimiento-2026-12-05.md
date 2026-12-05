@@ -55,6 +55,8 @@ La prueba de concurrencia distribuyó solicitudes virtuales sobre dos sesiones s
 
 Se probó un ajuste de ubicación cerca de Supabase (`aws:us-east-1`). La subida modificó la configuración de ubicación del Worker y se observaron dos comprobaciones iniciales con 503, incluida la V12. Se restauró la ubicación por defecto y se confirmó HTTP 200 en el login de V12. No se atribuye una mejora a la ubicación regional.
 
+La comprobación final de una sola solicitud a la candidata recibió 503 con código 1102. La misma ruta en V12 entregó el formulario completo con HTTP 200 en 651 ms. Se retiró la candidata del despliegue activo y se conservó su versión en el historial de Cloudflare. V12 atiende el 100 % del tráfico.
+
 ## Estado de aceptación
 
 Compilación Cloudflare y 29 pruebas dirigidas aprobadas. Se verificó que los tres cursos siguen en borrador, las 18 lecciones y los 36 recursos siguen presentes y se eliminaron las cuentas temporales. Las pruebas positivas de matrícula y evaluaciones estudiantiles requieren un curso de prueba autorizado. La prueba del administrador sigue pendiente de una sesión de Cloudflare Access. El resultado con 50 navegaciones y la falta de comprobación administrativa impiden promover la candidata al tráfico habitual.
