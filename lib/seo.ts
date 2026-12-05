@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { getCurrentTenant, type Tenant } from '@/lib/supabase/tenant'
 import { normalizeLogoUrl } from '@/lib/themes/brand-outputs'
 import { APP_NAME } from '@/lib/app-name'
+import { HTS_PREVIEW_BRAND, HTS_PREVIEW_TENANT, isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 const FALLBACK_SITE_NAME = APP_NAME
 
@@ -51,7 +52,11 @@ export interface SeoContext {
 }
 
 export async function getSeoContext(): Promise<SeoContext> {
-  const [baseUrl, tenant] = await Promise.all([getRequestBaseUrl(), getCurrentTenant()])
+  const baseUrl = await getRequestBaseUrl()
+  if (isHtsPrivatePreview()) {
+    return { baseUrl, siteName: HTS_PREVIEW_BRAND.name, tenant: HTS_PREVIEW_TENANT }
+  }
+  const tenant = await getCurrentTenant()
   return {
     baseUrl,
     siteName: tenant?.name || FALLBACK_SITE_NAME,

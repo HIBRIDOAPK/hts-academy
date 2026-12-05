@@ -21,7 +21,8 @@ import { OpenPanelComponent } from '@openpanel/nextjs';
 import { isAnalyticsEnvironmentEnabled } from '@/lib/analytics/exclusions';
 import { getSessionReplayConfig } from '@/lib/analytics/replay';
 import { hasPlanFeature } from '@/lib/plans/server';
-import { HTS_PREVIEW_BRAND, isHtsPrivatePreview } from '@/lib/themes/hts-preview';
+import { HTS_PREVIEW_BRAND, HTS_PREVIEW_TENANT, isHtsPrivatePreview } from '@/lib/themes/hts-preview';
+import type { Tenant } from '@/lib/supabase/tenant';
 
 export async function generateMetadata({
   params,
@@ -127,14 +128,16 @@ export default async function RootLayout({
   // Enable static rendering
   setRequestLocale(locale);
 
-  const [messages, tenant] = await Promise.all([getMessages(), getCurrentTenant()]);
   const preview = isHtsPrivatePreview();
+  const messagesPromise = getMessages();
+  const tenant: Tenant | null = preview ? HTS_PREVIEW_TENANT : await getCurrentTenant();
+  const messages = await messagesPromise;
 
   // Load tenant settings for branding overrides (use admin client to bypass RLS
   // since these are public tenant configuration, not user-specific data)
   // setting_value is jsonb: `{ value: string }` for branding keys, a StoredKitTheme for theme_preset
   let tenantSettings: Record<string, { value?: string } | undefined> = {};
-  if (tenant) {
+  if (tenant && !preview) {
     const settings = await getTenantSettings(tenant.id);
     tenantSettings = settings.reduce((acc: typeof tenantSettings, s) => {
       acc[s.setting_key] = s.setting_value;
