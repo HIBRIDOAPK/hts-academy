@@ -16,7 +16,6 @@ import {
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
 import Image from 'next/image'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
-import { assignedTeacherCourseIds, teacherCourseFilter } from '@/lib/courses/teacher-access'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 export default async function TeacherCoursesPage() {
@@ -30,23 +29,25 @@ export default async function TeacherCoursesPage() {
 
     const privatePreview = isHtsPrivatePreview()
     const courseBase = `/${locale}/dashboard/teacher/courses`
-    const [assignedCourseIds, tArchitect] = await Promise.all([
-        assignedTeacherCourseIds(userId, tenantId, supabase),
-        privatePreview ? null : getTranslations('courseArchitect'),
-    ])
-
-    // Show authored and explicitly assigned courses without changing authorship.
-    const { data: courses } = await supabase
-        .from('courses')
-        .select(`
+    // Empty embed filters by an active assignment without serializing it.
+    // Authored courses remain in scope even if they have no assignment.
+    const [{ data: courses, error }, tArchitect] = await Promise.all([
+        supabase.from('courses').select(`
             course_id, title, description, status, thumbnail_url, created_at,
+            assigned:course_teacher_assignments!course_teacher_assignments_course_id_fkey(),
             lessons:lessons(count),
             exams:exams(count),
             enrollments:enrollments(count)
         `)
-        .or(teacherCourseFilter(userId, assignedCourseIds))
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: false })
+            .eq('tenant_id', tenantId)
+            .eq('assigned.tenant_id', tenantId)
+            .eq('assigned.teacher_id', userId)
+            .eq('assigned.status', 'active')
+            .or(`author_id.eq.${userId},assigned.not.is.null`)
+            .order('created_at', { ascending: false }),
+        privatePreview ? null : getTranslations('courseArchitect'),
+    ])
+    if (error) throw new Error('Could not load teacher courses', { cause: error })
 
     const coursesList = courses || []
 
@@ -174,7 +175,7 @@ export default async function TeacherCoursesPage() {
                                 <p className="text-sm text-muted-foreground mb-6 text-center max-w-sm">
                                     {t('noCoursesDesc')}
                                 </p>
-                                <Link href="/dashboard/teacher/courses/new">
+                                <Link href={`${courseBase}/new`} prefetch={privatePreview ? false : undefined}>
                                     <Button className="gap-2">
                                         <IconPlus className="h-4 w-4" />
                                         {t('createFirstBtn')}

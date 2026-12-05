@@ -97,6 +97,7 @@ try {
         if (response.url().startsWith(url + '/auth/v1/token')) authStatuses.push(response.status())
       })
       const prefix = (version ? version.slice(0, 8) + '/' : '') + role + (mobile ? '/mobile' : '/desktop')
+      let stage = 'login'
       try {
         await measure(page, prefix + '/login-page', () => page.goto(new URL('/es/auth/login', base).href, { waitUntil: 'domcontentloaded' }), () => page.getByTestId('login-submit').waitFor())
         // The HTML form is visible before React attaches event handlers.
@@ -116,22 +117,30 @@ try {
           const cookies = await context.cookies(base.href)
           loadTargets.push({ role, version, versionHeaders, cookie: cookies.filter(cookie => cookie.name.startsWith('sb-')).map(cookie => cookie.name + '=' + cookie.value).join('; ') })
         }
-        if (mobile) await page.locator('[data-sidebar="trigger"]').click()
-        const link = page.locator('a[href="/es/dashboard/' + role + '/courses"]').filter({ visible: true }).first()
+        stage = 'course-list'
+        const mobileSidebar = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
+        if (mobile) {
+          await page.locator('[data-sidebar="trigger"]').click()
+          await mobileSidebar.waitFor()
+        }
+        const menu = mobile ? mobileSidebar : page
+        const link = menu.locator('a[href="/es/dashboard/' + role + '/courses"]').filter({ visible: true }).first()
         const courseList = { teacher: 'teacher-courses-list', student: 'student-courses-page', admin: 'admin-courses-page' }
-        await measure(page, prefix + '/course-list', () => link.click(), () => page.getByTestId(courseList[role]).waitFor())
+        await measure(page, prefix + '/course-list', () => link.click(), async () => {
+          await page.getByTestId(courseList[role]).waitFor()
+          if (mobile) await mobileSidebar.waitFor({ state: 'hidden' })
+        })
         if (role === 'teacher') {
+          stage = 'course-detail'
           const path = '/dashboard/teacher/courses/' + course.course_id
           const detail = page.locator('a[href="' + path + '"], a[href="/es' + path + '"]').filter({ visible: true }).first()
-          if (mobile && await page.locator('[data-sidebar="sidebar"]').isVisible()) {
-            await page.keyboard.press('Escape')
-          }
           await measure(page, prefix + '/course-detail', () => detail.click(), () => page.getByRole('heading', { name: course.title, exact: true }).waitFor())
+          stage = 'exam-tab'
           await measure(page, prefix + '/exam-tab', () => page.getByRole('tab', { name: /exámenes|evaluaciones/i }).click(), () => page.getByRole('tabpanel').getByRole('heading', { name: /exámenes|evaluaciones/i }).waitFor())
         }
       } catch (error) {
         const current = new URL(page.url())
-        console.log(JSON.stringify({ label: prefix, incomplete: true, stage: current.hostname === base.hostname ? current.pathname : 'Cloudflare Access or external authentication', reason: error.name, authStatuses }))
+        console.log(JSON.stringify({ label: prefix, incomplete: true, stage, path: current.hostname === base.hostname ? current.pathname : 'Cloudflare Access or external authentication', reason: error.name, authStatuses }))
       } finally {
         await context.close()
       }
@@ -142,7 +151,8 @@ try {
     if (!targets.length) continue
     // One bounded, read-only navigation per virtual user. Abort instead of
     // raising concurrency if the previous stage already saturated the Worker.
-    for (const size of [5, 10, 25, 50]) {
+    const sizes = process.env.HTS_MEASURE_ALLOW_50 === '1' ? [1, 5, 10, 25, 50] : [1, 5, 10, 25]
+    for (const size of sizes) {
       const results = await Promise.all(Array.from({ length: size }, async (_, index) => {
         const { role, versionHeaders, cookie } = targets[index % targets.length]
         const start = performance.now()
@@ -153,7 +163,7 @@ try {
             signal: AbortSignal.timeout(12000),
           })
           const html = await response.text()
-          return { status: response.status, ready: html.includes('data-testid="' + role + '-dashboard"'), ms: Math.round(performance.now() - start) }
+          return { status: response.status, ready: html.includes('data-testid="' + role + '-dashboard"'), resourceError: response.status >= 500 && html.includes('1102'), ms: Math.round(performance.now() - start) }
         } catch {
           return { status: 0, ready: false, ms: Math.round(performance.now() - start) }
         }
@@ -161,7 +171,7 @@ try {
       const times = results.map(result => result.ms).sort((a, b) => a - b)
       const p95Ms = times[Math.ceil(size * 0.95) - 1]
       const failed = results.filter(result => result.status !== 200 || !result.ready).length
-      console.log(JSON.stringify({ test: 'authenticated-render-load', version, virtualUsers: size, distinctAccounts: targets.length, p95Ms, failed,
+      console.log(JSON.stringify({ test: 'authenticated-render-load', version, virtualUsers: size, distinctAccounts: targets.length, p95Ms, failed, errors1102: results.filter(result => result.resourceError).length,
         statuses: Object.fromEntries(Object.entries(Object.groupBy(results, item => item.status)).map(([status, rows]) => [status, rows.length])) }))
       if (failed || p95Ms > 5000) break
       await new Promise(resolve => setTimeout(resolve, 1500))

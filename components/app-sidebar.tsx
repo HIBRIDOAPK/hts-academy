@@ -41,6 +41,7 @@ import {
     SidebarMenuSubButton,
     SidebarMenuSubItem,
     SidebarRail,
+    useSidebar,
 } from "@/components/ui/sidebar"
 import {
     Collapsible,
@@ -107,7 +108,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
     features: InstitutionFeatureFlags
 }
 
-function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boolean }) {
+function NavEntry({ item, privatePreview, onNavigate }: { item: NavItem; privatePreview: boolean; onNavigate: () => void }) {
     const locale = useLocale()
     const href = `/${locale}${item.href}`
     const { isActive } = useActiveNav()
@@ -116,6 +117,7 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
     const canPrefetch = privatePreview && !active && /^\/dashboard\/(teacher|student)\/courses$/.test(item.href)
     const link = (
         <Link href={href} prefetch={privatePreview && !(canPrefetch && intent) ? false : undefined}
+            onNavigate={onNavigate}
             onMouseEnter={canPrefetch ? () => setIntent(true) : undefined}
             onFocus={canPrefetch ? () => setIntent(true) : undefined} />
     )
@@ -181,7 +183,7 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
             <CollapsibleContent>
                 <SidebarMenuSub>
                     {item.items.map((sub) => (
-                        <NavSubEntry key={sub.href} sub={sub} active={isActive(sub.href)} privatePreview={privatePreview} />
+                        <NavSubEntry key={sub.href} sub={sub} active={isActive(sub.href)} privatePreview={privatePreview} onNavigate={onNavigate} />
                     ))}
                 </SidebarMenuSub>
             </CollapsibleContent>
@@ -189,12 +191,12 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
     )
 }
 
-function NavSubEntry({ sub, active, privatePreview }: { sub: NavSubItem; active: boolean; privatePreview: boolean }) {
+function NavSubEntry({ sub, active, privatePreview, onNavigate }: { sub: NavSubItem; active: boolean; privatePreview: boolean; onNavigate: () => void }) {
     const locale = useLocale()
     const badge = useNavBadge(sub.badgeKey)
     return (
         <SidebarMenuSubItem {...(sub.tourId ? { 'data-tour': sub.tourId } : {})}>
-            <SidebarMenuSubButton render={<Link href={privatePreview ? `/${locale}${sub.href}` : sub.href} prefetch={privatePreview ? false : undefined} />} isActive={active}>
+            <SidebarMenuSubButton render={<Link href={privatePreview ? `/${locale}${sub.href}` : sub.href} prefetch={privatePreview ? false : undefined} onNavigate={onNavigate} />} isActive={active}>
                 <UnreadLabel title={sub.title} count={badge} />
                 {badge > 0 && (
                     <span
@@ -215,6 +217,8 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
     const t = useTranslations('sidebar')
     const tenant = useTenant()
     const logout = useLogout()
+    const { setOpenMobile } = useSidebar()
+    const closeMobileMenu = React.useCallback(() => setOpenMobile(false), [setOpenMobile])
 
     const schoolName = tenant?.name || t('platform')
     const logoUrl = tenant?.logo_url
@@ -333,7 +337,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<Link href={privatePreview ? `/${locale}/dashboard` : "/dashboard"} prefetch={privatePreview ? false : undefined} />}>
+                        <SidebarMenuButton size="lg" render={<Link href={privatePreview ? `/${locale}/dashboard` : "/dashboard"} prefetch={privatePreview ? false : undefined} onNavigate={closeMobileMenu} />}>
                             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground overflow-hidden">
                                 {logoUrl ? (
                                     <Image
@@ -362,7 +366,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
                     <SidebarGroupContent>
                         <SidebarMenu>
                             {navItems.map((item) => (
-                                <NavEntry key={item.href} item={item} privatePreview={privatePreview} />
+                                <NavEntry key={item.href} item={item} privatePreview={privatePreview} onNavigate={closeMobileMenu} />
                             ))}
                         </SidebarMenu>
                     </SidebarGroupContent>
@@ -372,7 +376,7 @@ export function AppSidebar({ userRole, challengesEnabled = false, privatePreview
             <SidebarFooter>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton render={<Link href={privatePreview && userRole === "admin" ? `/${locale}/dashboard/admin/settings` : "/dashboard/settings"} prefetch={privatePreview ? false : undefined} />} tooltip={t('settings')}>
+                        <SidebarMenuButton render={<Link href={privatePreview && userRole === "admin" ? `/${locale}/dashboard/admin/settings` : "/dashboard/settings"} prefetch={privatePreview ? false : undefined} onNavigate={closeMobileMenu} />} tooltip={t('settings')}>
                             <IconSettings />
                             <span>{t('settings')}</span>
                         </SidebarMenuButton>

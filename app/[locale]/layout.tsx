@@ -11,6 +11,7 @@ import { getCurrentTenant, getCurrentUserId } from "@/lib/supabase/tenant";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { unstable_cache } from "next/cache";
 import { NextIntlClientProvider } from 'next-intl';
+import { HtsLocaleProvider } from '@/components/hts/locale-provider';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { locales } from '@/i18n';
@@ -129,7 +130,7 @@ export default async function RootLayout({
   setRequestLocale(locale);
 
   const preview = isHtsPrivatePreview();
-  const messagesPromise = getMessages();
+  const messagesPromise = preview ? null : getMessages();
   const tenant: Tenant | null = preview ? HTS_PREVIEW_TENANT : await getCurrentTenant();
   const messages = await messagesPromise;
 
@@ -183,13 +184,7 @@ export default async function RootLayout({
     ? (await getCurrentUserId()) ?? undefined
     : undefined;
 
-  return (
-    <html lang={locale} className={fontVariables} suppressHydrationWarning>
-      <head>
-        <TenantCssVarsServer theme={theme} />
-      </head>
-      <body className="antialiased">
-        <NextIntlClientProvider messages={messages}>
+  const content = (
           <ThemeProvider
             attribute="class"
             defaultTheme={defaultTheme}
@@ -228,7 +223,17 @@ export default async function RootLayout({
               <Toaster />
             </TenantProvider>
           </ThemeProvider>
-        </NextIntlClientProvider>
+  );
+
+  return (
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
+      <head>
+        <TenantCssVarsServer theme={theme} />
+      </head>
+      <body className="antialiased">
+        {preview
+          ? <HtsLocaleProvider locale={locale === 'en' ? 'en' : 'es'}>{content}</HtsLocaleProvider>
+          : <NextIntlClientProvider messages={messages}>{content}</NextIntlClientProvider>}
       </body>
     </html>
   );

@@ -36,18 +36,38 @@ export async function generateAndUploadBadge() {
 
 await writeFile('vite.config.ts', `
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { defineConfig, mergeConfig, type UserConfigFn } from 'vite'
 import generatedConfig from './vite.generated.ts'
+import { htsDisabledPath } from './lib/hts/features'
 
 const require = createRequire(import.meta.url)
 const rpcWebSockets = join(dirname(require.resolve('rpc-websockets')), 'index.browser.mjs')
+const appDirectory = join(import.meta.dirname, 'app')
+
+const disabledRouteModules = {
+  page: 'import { notFound } from "next/navigation"; export default function DisabledPage() { notFound() }',
+  api: 'function disabled() { return Response.json({ error: "Not found" }, { status: 404 }) } export { disabled as GET, disabled as POST, disabled as PUT, disabled as PATCH, disabled as DELETE, disabled as OPTIONS, disabled as HEAD }',
+}
 
 export default defineConfig(async (env) => {
   const base = typeof generatedConfig === 'function'
     ? await (generatedConfig as UserConfigFn)(env)
     : await generatedConfig
   return mergeConfig(base, {
+    plugins: [{
+      name: 'hts-prune-disabled-routes',
+      enforce: 'pre',
+      load(id) {
+        const file = relative(appDirectory, id.split('?')[0]).replaceAll('\\\\', '/')
+        if (file.startsWith('../')) return
+        const entry = file.match(/^(.*)\\/(page|route)\\.tsx?$/)
+        if (!entry) return
+        const path = '/' + entry[1].replaceAll('[locale]', 'es')
+        const kind = htsDisabledPath(path)
+        if (kind && (entry[2] === 'page' ? kind === 'page' : kind === 'api')) return disabledRouteModules[kind]
+      },
+    }],
     // Cloudflare uploads every map emitted by a cf build. The full Next.js
     // server graph exceeds the platform's independent 60 MiB encoded-map
     // limit, while maps are not required to execute the production Worker.

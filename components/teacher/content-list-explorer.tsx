@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import dynamic from 'next/dynamic'
 import { IconLayoutGrid, IconList } from '@tabler/icons-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,16 +17,15 @@ import {
 } from '@/components/ui/select'
 import { ButtonGroup } from '@/components/ui/button-group'
 import {
-  BulkContentManager,
-  BulkContentRowActions
-} from './bulk-content-manager'
-import {
   filterContent,
   type ContentListItem,
   type ContentSort
 } from '@/lib/teacher-content-list'
 import { cn } from '@/lib/utils'
-import { ShareButton } from './share-button'
+
+const BulkContentManager = dynamic(() => import('./bulk-content-manager').then(module => module.BulkContentManager))
+const BulkContentRowActions = dynamic(() => import('./bulk-content-manager').then(module => module.BulkContentRowActions))
+const ShareButton = dynamic(() => import('./share-button').then(module => module.ShareButton))
 
 interface ContentRow extends ContentListItem {
   content: ReactNode

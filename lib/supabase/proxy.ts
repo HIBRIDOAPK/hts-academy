@@ -8,6 +8,12 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
     request,
   })
 
+  // The anonymous path does not need a Supabase client or its auth machinery.
+  // Keep token validation and refresh identical for requests with a session.
+  if (!request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'))) {
+    return { response: supabaseResponse, user: null }
+  }
+
   const cookieDomain = cookieDomainForHost(request.headers.get('x-forwarded-host') || request.headers.get('host'))
 
   // With Fluid compute, don't put this client in a global environment
@@ -40,18 +46,8 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
 
-  // IMPORTANT: Only call getUser() when auth cookies exist.
-  // Without this check, every unauthenticated request (bots, prefetches, public pages)
-  // makes a wasted network call to Supabase Auth — causing thousands of unnecessary
-  // requests that burn through rate limits.
-  let user: User | null = null
-  const hasAuthCookies = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
-  if (!hasAuthCookies) {
-    return { response: supabaseResponse, user: null }
-  }
-
   const { data, error } = await supabase.auth.getUser()
-  user = data.user
+  const user = data.user
 
   // When the refresh token is invalid/expired, getUser() returns an error with no user.
   // The @supabase/ssr setAll callback may have already fired with the failed session,
