@@ -423,17 +423,19 @@ export default async function TeacherDashboard() {
               )}
             </div>
 
-            <div className="mt-6 rounded-xl bg-primary/[0.04] p-4 ring-1 ring-primary/10">
-              <div className="flex items-center gap-2.5 mb-1.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
-                  <IconChartBar size={14} className="text-brand-text" />
+            {features.ai && (
+              <div className="mt-6 rounded-xl bg-primary/[0.04] p-4 ring-1 ring-primary/10">
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
+                    <IconChartBar size={14} className="text-brand-text" />
+                  </div>
+                  <h4 className="text-sm font-semibold">{t('activity.growthTip')}</h4>
                 </div>
-                <h4 className="text-sm font-semibold">{t('activity.growthTip')}</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed pl-[38px]">
+                  {t('activity.growthTipDesc')}
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed pl-[38px]">
-                {t('activity.growthTipDesc')}
-              </p>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
