@@ -16,7 +16,6 @@ import Link from 'next/link'
 import { getCurrentTenantId, getSessionUser } from '@/lib/supabase/tenant'
 import { OnboardingChecklist } from '@/components/shared/onboarding-checklist'
 import { StudentDashboardTour } from '@/components/tours/student-dashboard-tour'
-import { getLessonCompletions } from '@lms/core'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { fetchAccessibleCourseIds } from '@/lib/services/course-access'
 import { isTourCompleted, areToursEnabled, isChecklistDismissed, checklistStateKey } from '@/lib/ui-state-keys'
@@ -47,8 +46,7 @@ async function getData(userId: string, tenantId: string) {
           description,
           thumbnail_url,
           status,
-          lessons (id, title, lesson_completions(id, user_id)),
-          exams (exam_id, title, exam_date)
+          lessons (id, lesson_completions(user_id))
         )
       `)
       .eq('user_id', userId)
@@ -65,7 +63,7 @@ async function getData(userId: string, tenantId: string) {
       .order('submission_date', { ascending: false })
       .limit(5),
 
-    getLessonCompletions(supabase, userId),
+    supabase.from('lesson_completions').select('lesson_id', { count: 'exact', head: true }).eq('user_id', userId),
 
     supabase
       .from('exams')
@@ -80,7 +78,7 @@ async function getData(userId: string, tenantId: string) {
 
     supabase
       .from('subscriptions')
-      .select('subscription_id, plan:plans!subscriptions_plan_id_fkey(plan_name)')
+      .select('plan:plans!subscriptions_plan_id_fkey(plan_name)')
       .eq('user_id', userId)
       .eq('tenant_id', tenantId)
       .eq('subscription_status', 'active')
@@ -117,7 +115,7 @@ async function getData(userId: string, tenantId: string) {
   return {
     courses,
     examSubmissions: examSubmissions.data || [],
-    lessonCompletions: lessonCompletions.data || [],
+    completedLessonCount: lessonCompletions.count ?? 0,
     upcomingExams: (upcomingExams.data || []) as unknown as ComponentProps<typeof UpcomingExams>['exams'],
     hasActiveSubscription: (activeSubscription.data?.length ?? 0) > 0,
     planName: (activeSubscription.data?.[0]?.plan as { plan_name?: string } | null | undefined)?.plan_name || null,
@@ -125,24 +123,24 @@ async function getData(userId: string, tenantId: string) {
 }
 
 export default async function StudentDashboard() {
-  const tenantId = await getCurrentTenantId()
-  const user = await getSessionUser()
+  const [tenantId, user] = await Promise.all([getCurrentTenantId(), getSessionUser()])
   if (!user) {
     redirect('/auth/login')
   }
 
-  const [data, uiState] = await Promise.all([
+  const [data, uiState, t, tCommon, locale] = await Promise.all([
     getData(user.id, tenantId),
     getUiState(user.id),
+    getTranslations('dashboard.student'),
+    getTranslations('common'),
+    getLocale(),
   ])
-  const t = await getTranslations('dashboard.student')
-  const tCommon = await getTranslations('common')
   const preview = isHtsPrivatePreview()
-  const isSpanishPreview = preview && (await getLocale()) === 'es'
+  const isSpanishPreview = preview && locale === 'es'
 
   const coursesInProgress = data.courses.filter(c => c.progress < 100)
   const coursesCompleted = data.courses.filter(c => c.progress === 100)
-  const totalLessonsCompleted = data.lessonCompletions.length
+  const totalLessonsCompleted = data.completedLessonCount
 
   // Find the best "continue" course — the one with most progress that isn't done
   const nextCourse = coursesInProgress

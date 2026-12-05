@@ -112,6 +112,13 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
     const href = `/${locale}${item.href}`
     const { isActive } = useActiveNav()
     const active = isActive(item.href)
+    const [intent, setIntent] = React.useState(false)
+    const canPrefetch = privatePreview && !active && /^\/dashboard\/(teacher|student)\/courses$/.test(item.href)
+    const link = (
+        <Link href={href} prefetch={privatePreview && !(canPrefetch && intent) ? false : undefined}
+            onMouseEnter={canPrefetch ? () => setIntent(true) : undefined}
+            onFocus={canPrefetch ? () => setIntent(true) : undefined} />
+    )
     const tourProps = item.tourId ? { 'data-tour': item.tourId } : {}
     const badge = useNavBadge(item.badgeKey)
 
@@ -119,7 +126,7 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
         return (
             <SidebarMenuItem {...tourProps}>
                 <SidebarMenuButton
-                    render={<Link href={href} prefetch={privatePreview ? false : undefined} />}
+                    render={link}
                     isActive={active}
                     // Collapsed to icons the chip is hidden: the tooltip and the
                     // dot on the icon carry the count instead.
@@ -158,7 +165,7 @@ function NavEntry({ item, privatePreview }: { item: NavItem; privatePreview: boo
             render={<SidebarMenuItem {...tourProps} />}
         >
             <SidebarMenuButton
-                render={<Link href={href} prefetch={privatePreview ? false : undefined} />}
+                render={link}
                 isActive={active}
                 tooltip={item.title}
             >

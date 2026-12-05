@@ -2,7 +2,7 @@ import { ContentListExplorer } from '@/components/teacher/content-list-explorer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -21,22 +21,25 @@ import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 export default async function TeacherCoursesPage() {
     const supabase = createAdminClient()
-    const t = await getTranslations('dashboard.teacher.courses')
-    const tArchitect = await getTranslations('courseArchitect')
-    const tenantId = await getCurrentTenantId()
-
-    const userId = await getCurrentUserId()
+    const [t, locale, tenantId, userId] = await Promise.all([
+        getTranslations('dashboard.teacher.courses'), getLocale(), getCurrentTenantId(), getCurrentUserId(),
+    ])
     if (!userId) {
         redirect('/auth/login')
     }
 
-    const assignedCourseIds = await assignedTeacherCourseIds(userId, tenantId, supabase)
+    const privatePreview = isHtsPrivatePreview()
+    const courseBase = `/${locale}/dashboard/teacher/courses`
+    const [assignedCourseIds, tArchitect] = await Promise.all([
+        assignedTeacherCourseIds(userId, tenantId, supabase),
+        privatePreview ? null : getTranslations('courseArchitect'),
+    ])
 
     // Show authored and explicitly assigned courses without changing authorship.
     const { data: courses } = await supabase
         .from('courses')
         .select(`
-            *,
+            course_id, title, description, status, thumbnail_url, created_at,
             lessons:lessons(count),
             exams:exams(count),
             enrollments:enrollments(count)
@@ -54,13 +57,13 @@ export default async function TeacherCoursesPage() {
                 description={t('description')}
                 actions={
                     <>
-                        {!isHtsPrivatePreview() && <Link href="/dashboard/teacher/courses/ai">
+                        {tArchitect && <Link href={`${courseBase}/ai`}>
                             <Button size="sm" variant="outline" className="gap-2">
                                 <IconSparkles className="h-3.5 w-3.5" />
                                 {tArchitect('createWithAi')}
                             </Button>
                         </Link>}
-                        <Link href="/dashboard/teacher/courses/new">
+                        <Link href={`${courseBase}/new`} prefetch={privatePreview ? false : undefined}>
                             <Button size="sm" className="gap-2">
                                 <IconPlus className="h-3.5 w-3.5" />
                                 {t('createFirstBtn')}
@@ -136,7 +139,8 @@ export default async function TeacherCoursesPage() {
                                     {/* Actions */}
                                     <div className="flex gap-2">
                                         <Link
-                                            href={`/dashboard/teacher/courses/${course.course_id}`}
+                                            href={`${courseBase}/${course.course_id}`}
+                                            prefetch={privatePreview ? false : undefined}
                                             className="flex-1"
                                         >
                                             <Button variant="outline" size="sm" className="w-full gap-2 text-xs hover:text-brand-text hover:border-primary/40 transition-colors">
@@ -145,7 +149,8 @@ export default async function TeacherCoursesPage() {
                                             </Button>
                                         </Link>
                                         <Link
-                                            href={`/dashboard/teacher/courses/${course.course_id}/preview`}
+                                            href={`${courseBase}/${course.course_id}/preview`}
+                                            prefetch={privatePreview ? false : undefined}
                                             className="flex-1"
                                         >
                                             <Button variant="ghost" size="sm" className="w-full gap-2 text-xs">

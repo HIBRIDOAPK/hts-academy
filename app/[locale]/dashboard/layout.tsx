@@ -41,7 +41,7 @@ export default async function DashboardLayout({
     return (
         // One unread-count poll for the sidebar Community badge and the
         // header bell (#870).
-        <NotificationCountsProvider userId={user?.id ?? null}>
+        <NotificationCountsProvider userId={user?.id ?? null} communityEnabled={features.community}>
             <SidebarProvider>
                 <AppSidebar userRole={role} challengesEnabled={challengesEnabled} privatePreview={privatePreview} features={features} />
                 <SidebarInset>
@@ -64,7 +64,7 @@ export default async function DashboardLayout({
                             <NotificationBell role={role} />
                             <LanguageSwitcher />
                             <ModeToggle />
-                            <UserNav user={user} />
+                            <UserNav user={user} showGamification={features.advancedGamification} />
                         </div>
                     </header>
                     {user?.email && !user.email_confirmed_at && (

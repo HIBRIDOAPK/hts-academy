@@ -14,7 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
@@ -36,6 +36,7 @@ interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
 
 export function LoginForm({ className, tenantId, allowSignup = true, ...props }: LoginFormProps) {
   const t = useTranslations('auth.login')
+  const locale = useLocale()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -61,11 +62,12 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
       // tokens and stops the loop, giving signInWithPassword a clean slate.
       await supabase.auth.signOut({ scope: 'local' })
 
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
       if (error) throw error
+      let session = data.session
 
       // Update preferred tenant if provided
       if (tenantId) {
@@ -73,11 +75,11 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
           data: { preferred_tenant_id: tenantId }
         })
         // Refresh session to get updated JWT claims
-        await supabase.auth.refreshSession()
+        const { data: refreshed } = await supabase.auth.refreshSession()
+        session = refreshed.session ?? session
       }
 
       // Get user role to redirect to the correct dashboard
-      const { data: { session } } = await supabase.auth.getSession()
       let userRole = 'student'
 
       if (session?.access_token) {
@@ -106,7 +108,7 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
       if (nextPath) {
         router.push(nextPath)
       } else {
-        router.push(`/dashboard/${userRole}`)
+        router.push(`/${locale}/dashboard/${userRole}`)
       }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t('common.error')

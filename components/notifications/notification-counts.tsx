@@ -111,7 +111,8 @@ const NOOP = () => {}
 async function readCounts(
   supabase: ReturnType<typeof createClient>,
   userId: string,
-  tenantId: string
+  tenantId: string,
+  communityEnabled: boolean,
 ): Promise<NotificationCounts | null> {
   try {
     const [all, community] = await Promise.all([
@@ -124,7 +125,7 @@ async function readCounts(
         .eq('notification.tenant_id', tenantId)
         .order('created_at', { ascending: false })
         .limit(COUNT_LIMIT),
-      supabase
+      communityEnabled ? supabase
         .from('user_notifications')
         .select('id, notification:notifications!inner(notification_type, tenant_id)')
         .eq('user_id', userId)
@@ -132,7 +133,7 @@ async function readCounts(
         .not('dismissed', 'is', true)
         .eq('notification.tenant_id', tenantId)
         .eq('notification.notification_type', COMMUNITY_NOTIFICATION_TYPE)
-        .limit(COUNT_LIMIT),
+        .limit(COUNT_LIMIT) : Promise.resolve({ data: [], error: null }),
     ])
     return all.error || community.error ? null : deriveUnreadCounts(all.data, community.data)
   } catch {
@@ -155,7 +156,7 @@ export function useNotificationCounts() {
   return { counts, ...rest }
 }
 
-export function NotificationCountsProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+export function NotificationCountsProvider({ userId, communityEnabled = true, children }: { userId: string | null; communityEnabled?: boolean; children: ReactNode }) {
   const tenant = useTenant()
   const tenantId = tenant?.id ?? null
   const pathname = usePathname()
@@ -180,12 +181,12 @@ export function NotificationCountsProvider({ userId, children }: { userId: strin
       do {
         again.current = false
         lastRead.current = Date.now()
-        store.set(await readCounts(supabase, userId, tenantId))
+        store.set(await readCounts(supabase, userId, tenantId, communityEnabled))
       } while (again.current)
     } finally {
       inFlight.current = false
     }
-  }, [store, supabase, userId, tenantId])
+  }, [store, supabase, userId, tenantId, communityEnabled])
 
   // First read, again whenever the user or the school changes (a new `load`),
   // and on navigation — throttled there, since a user clicking through lessons
@@ -203,7 +204,7 @@ export function NotificationCountsProvider({ userId, children }: { userId: strin
   useEffect(() => {
     if (!userId || !tenantId) return
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void load()
+      if (document.visibilityState === 'visible' && Date.now() - lastRead.current >= NAVIGATION_THROTTLE_MS) void load()
     }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)

@@ -14,16 +14,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconBug, IconLogout, IconSettings, IconUser } from "@tabler/icons-react"
-import { GamificationHeaderCard } from "./gamification/gamification-header-card"
+import dynamic from "next/dynamic"
 import { CurrentUserAvatar } from "./current-user-avatar"
 import { useLogout } from "@/hooks/use-logout"
 import { openFeedbackDialog } from "@/lib/sentry/feedback"
 
 interface UserNavProps {
   user: User | null
+  showGamification?: boolean
 }
 
-export function UserNav({ user }: UserNavProps) {
+const GamificationHeaderCard = dynamic(() => import('./gamification/gamification-header-card').then(module => module.GamificationHeaderCard))
+
+export function UserNav({ user, showGamification = true }: UserNavProps) {
   const t = useTranslations('userNav')
   const currentName = user?.user_metadata?.full_name || user?.email || "User"
   const logout = useLogout()
@@ -33,7 +36,7 @@ export function UserNav({ user }: UserNavProps) {
       <DropdownMenuTrigger
         render={
           <Button data-testid="user-nav-trigger" variant="ghost" className="relative h-8 w-8 rounded-full border border-border/50 overflow-hidden transition-colors">
-            <CurrentUserAvatar />
+            <CurrentUserAvatar name={currentName} image={user?.user_metadata?.avatar_url} />
           </Button>
         }
       />
@@ -86,10 +89,14 @@ export function UserNav({ user }: UserNavProps) {
             app/[locale]/dashboard/layout.tsx. These two breakpoints are a pair —
             whenever the header hides the card, this has to show it, or the
             streak and coins become unreachable between 768px and 1023px. */}
-        <DropdownMenuSeparator className="flex lg:hidden" />
-        <DropdownMenuGroup className="flex lg:hidden p-2">
-          <GamificationHeaderCard />
-        </DropdownMenuGroup>
+        {showGamification && (
+          <>
+            <DropdownMenuSeparator className="flex lg:hidden" />
+            <DropdownMenuGroup className="flex lg:hidden p-2">
+              <GamificationHeaderCard />
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

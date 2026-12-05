@@ -106,12 +106,14 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
     redirect('/auth/login')
   }
 
-  const { data: course, error: courseError } = await supabase
-    .from('courses')
-    .select('*')
-    .eq('course_id', parseInt(courseId))
-    .eq('tenant_id', tenantId)
-    .single()
+  const [{ data: course, error: courseError }, role] = await Promise.all([
+    supabase.from('courses')
+      .select('course_id, title, status, author_id')
+      .eq('course_id', parseInt(courseId))
+      .eq('tenant_id', tenantId)
+      .single(),
+    getUserRole(),
+  ])
 
   if (courseError || !course) {
     return (
@@ -138,7 +140,6 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // Authors manage their own courses; tenant admins manage every course of
   // the tenant (#690) — the same rule the settings page and the lesson
   // server actions (`verifyCourseOwnership`) already apply.
-  const role = await getUserRole()
   const isOwner = course.author_id === userId
   const isManager = await canManageCourse({
     courseId: course.course_id,
@@ -176,7 +177,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   const htsPreview = isHtsPrivatePreview()
   const communityEnabledP = htsPreview ? Promise.resolve(false) : isCommunityEnabled(tenantId)
   const welcomeEligible = course.status === 'published' && isOwner
-  const feedHasPostsP = welcomeEligible
+  const feedHasPostsP = !htsPreview && welcomeEligible
     ? hasVisibleCoursePosts({ tenantId, courseId: course.course_id })
     : Promise.resolve(null)
   // Discussion prompts per lesson (#869); null when the plan has no community.
@@ -188,19 +189,19 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   const [lessonsRes, exercisesRes, examsRes, enrollmentsRes, certificateTemplateRes, issuedCertificatesRes, uiState] = await Promise.all([
     supabase
       .from('lessons')
-      .select('*')
+      .select('id, title, status, created_at, sequence, is_preview, video_url')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .order('sequence', { ascending: true }),
     supabase
       .from('exercises')
-      .select('*')
+      .select('id, title, status, created_at, exercise_type, difficulty_level')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false }),
     supabase
       .from('exams')
-      .select('*')
+      .select('exam_id, title, status, created_at, sequence, duration')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .order('sequence', { ascending: true }),
@@ -217,13 +218,13 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
     ),
     supabase
       .from('certificate_templates')
-      .select('*')
+      .select('design_settings, issuer_name, template_name')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .single(),
     supabase
       .from('certificates')
-      .select('*, profiles!certificates_user_id_fkey(full_name, avatar_url)')
+      .select('certificate_id, issued_at, verification_code, pdf_url, profiles!certificates_user_id_fkey(full_name, avatar_url)')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .order('issued_at', { ascending: false }),
@@ -245,7 +246,9 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   const exercises = exercisesRes.data || []
   const exams = examsRes.data || []
   // The roster lists people who can open the course: entitlements decide, not the enrollment row.
-  const liveKeys = await fetchLiveEntitlementKeys(supabase, tenantId, { courseIds: [parseInt(courseId)] })
+  const liveKeys = enrollmentsRes.length > 0
+    ? await fetchLiveEntitlementKeys(supabase, tenantId, { courseIds: [parseInt(courseId)] })
+    : new Set<string>()
   const rawEnrollments = enrollmentsRes.filter((e) => liveKeys.has(liveEntitlementKey(e.user_id, e.course_id)))
   const certificateTemplate = certificateTemplateRes.data
   const issuedCertificates = issuedCertificatesRes.data || []
@@ -297,10 +300,10 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
     .filter((e) => e.status === 'published')
     .map((e) => ({ id: e.exam_id, title: e.title, sequence: e.sequence }))
   const publishedExercises = exercises.filter((e) => e.status === 'published')
-  const checkpointExerciseIds = await getCheckpointLinkedExerciseIds(supabase, {
+  const checkpointExerciseIds = enrolledUserIds.length > 0 ? await getCheckpointLinkedExerciseIds(supabase, {
     tenantId,
     exerciseIds: publishedExercises.map((e) => e.id),
-  })
+  }) : new Set<number>()
   const standaloneExercises: CourseItem[] = publishedExercises
     .filter((e) => !checkpointExerciseIds.has(e.id))
     .map((e) => ({ id: e.id, title: e.title, sequence: null }))

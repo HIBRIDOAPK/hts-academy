@@ -12,8 +12,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default async function Page() {
-  const tenantId = await getCurrentTenantId()
   const preview = isHtsPrivatePreview()
+  const tenantId = preview ? undefined : await getCurrentTenantId()
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">

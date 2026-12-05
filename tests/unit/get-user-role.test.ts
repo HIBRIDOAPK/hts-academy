@@ -43,7 +43,7 @@ vi.mock('@/lib/supabase/server', () => ({
         filters[column] = value
         return query
       },
-      single: async () => ({
+      maybeSingle: async () => ({
         data:
           state.membership && filters.tenant_id === CURRENT_TENANT && filters.status === 'active'
             ? state.membership

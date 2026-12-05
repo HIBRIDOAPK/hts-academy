@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -42,24 +42,29 @@ interface EnrollmentActivity {
 
 export default async function TeacherDashboard() {
   const supabase = createAdminClient()
-  const t = await getTranslations('dashboard.teacher')
-  const tenantId = await getCurrentTenantId()
-
-  const userId = await getCurrentUserId()
+  const [t, locale, tenantId, userId] = await Promise.all([
+    getTranslations('dashboard.teacher'), getLocale(), getCurrentTenantId(), getCurrentUserId(),
+  ])
   if (!userId) {
     redirect('/auth/login')
   }
 
-  const features = institutionFeatureFlags(isHtsPrivatePreview())
+  const privatePreview = isHtsPrivatePreview()
+  const features = institutionFeatureFlags(privatePreview)
+  const courseBase = `/${locale}/dashboard/teacher/courses`
+  const profileAndUiState = Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', userId).single(),
+    getUiState(userId),
+  ])
   const assignedCourseIds = await assignedTeacherCourseIds(userId, tenantId, supabase)
 
   // Authorship remains intact; explicit active assignments extend the teacher's scope.
   const { data: coursesData, error: coursesError } = await supabase
     .from('courses')
     .select(`
-            *,
-            lessons(id),
-            exams(exam_id)
+            course_id, title, thumbnail_url, status,
+            lessons(count),
+            enrollments(count)
         `)
     .or(teacherCourseFilter(userId, assignedCourseIds))
     .eq('tenant_id', tenantId)
@@ -73,7 +78,7 @@ export default async function TeacherDashboard() {
   const courseIds = courses.map(c => c.course_id)
 
   // 2. Fetch other related data in parallel using courseIds
-  const [enrollmentsRes, allEnrollmentsRes, submissionsRes, profileRes, uiState] = await Promise.all([
+  const [enrollmentsRes, allEnrollmentsRes, submissionsRes, [profileRes, uiState]] = await Promise.all([
     // Recent activity enrollments
     courseIds.length > 0
       ? supabase
@@ -93,40 +98,31 @@ export default async function TeacherDashboard() {
     courseIds.length > 0
       ? supabase
         .from('enrollments')
-        .select('enrollment_id')
+        .select('enrollment_id', { head: true, count: 'exact' })
         .in('course_id', courseIds)
         .eq('tenant_id', tenantId)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ count: 0 }),
 
     // Submissions for these courses
     courseIds.length > 0
       ? supabase
         .from('exam_submissions')
-        .select('submission_id, exam_id, exams!inner(course_id)')
+        .select('submission_id, exams!inner(course_id)', { head: true, count: 'exact' })
         .in('exams.course_id', courseIds)
         .eq('tenant_id', tenantId)
-      : Promise.resolve({ data: [] }),
-
-    supabase
-      .from('profiles')
-      .select('full_name')
-      .eq('id', userId)
-      .single(),
-
-    getUiState(userId),
+      : Promise.resolve({ count: 0 }),
+    profileAndUiState,
   ])
 
   // PostgREST returns objects for these to-one embeds; the untyped client infers arrays
   const recentEnrollments = (enrollmentsRes.data || []) as unknown as EnrollmentActivity[]
-  const totalEnrollmentsList = allEnrollmentsRes.data || []
-  const allSubmissions = submissionsRes.data || []
   const profile = profileRes.data
 
   // Calculate totals
   const totalCourses = courses.length
-  const totalStudents = totalEnrollmentsList.length
-  const totalLessons = courses.reduce((acc, c) => acc + (c.lessons?.length || 0), 0)
-  const totalPendingReviews = allSubmissions.length
+  const totalStudents = allEnrollmentsRes.count ?? 0
+  const totalLessons = courses.reduce((acc, c) => acc + (c.lessons?.[0]?.count ?? 0), 0)
+  const totalPendingReviews = submissionsRes.count ?? 0
 
   return (
     <PageShell variant="default" data-testid="teacher-dashboard">
@@ -300,7 +296,7 @@ export default async function TeacherDashboard() {
                 {t('courses.description')}
               </CardDescription>
             </div>
-            <Link href="/dashboard/teacher/courses">
+            <Link href={courseBase} prefetch={privatePreview ? false : undefined}>
               <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground">
                 {t('courses.viewAll')}
                 <IconArrowRight className="h-3 w-3" />
@@ -330,10 +326,10 @@ export default async function TeacherDashboard() {
                         <h4 className="text-sm font-medium group-hover:text-brand-text transition-colors line-clamp-1">{course.title}</h4>
                         <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground mt-0.5">
                           <span className="flex items-center gap-1">
-                            <IconUsers size={11} /> {course.enrollments?.length || 0}
+                            <IconUsers size={11} /> {course.enrollments?.[0]?.count ?? 0}
                           </span>
                           <span className="flex items-center gap-1">
-                            <IconFileText size={11} /> {t('courses.lessonsCount', { count: course.lessons?.length || 0 })}
+                            <IconFileText size={11} /> {t('courses.lessonsCount', { count: course.lessons?.[0]?.count ?? 0 })}
                           </span>
                           <Badge
                             variant={course.status === 'published' ? 'default' : 'outline'}
@@ -345,12 +341,12 @@ export default async function TeacherDashboard() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Link href={`/dashboard/teacher/courses/${course.course_id}`}>
+                      <Link href={`${courseBase}/${course.course_id}`} prefetch={privatePreview ? false : undefined}>
                         <Button size="icon-xs" variant="ghost" aria-label={t('courses.editCourse')}>
                           <IconEdit size={14} />
                         </Button>
                       </Link>
-                      <Link href={`/dashboard/teacher/courses/${course.course_id}/preview`} prefetch={false}>
+                      <Link href={`${courseBase}/${course.course_id}/preview`} prefetch={false}>
                         <Button size="icon-xs" variant="ghost" aria-label={t('courses.previewCourse')}>
                           <IconEye size={14} />
                         </Button>

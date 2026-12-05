@@ -21,23 +21,14 @@ export const getUserRole = cache(async (): Promise<'student' | 'teacher' | 'admi
   const userId = await getCurrentUserId()
   if (!userId) return null
 
-  // Check tenant_users for the current tenant (authoritative source)
-  const supabase = await createClient()
+  // Reuse the same authoritative lookup as strict membership checks in this render.
+  const memberRole = await getActiveMemberRole()
+  if (memberRole) return memberRole
+
   const tenantId = await getCurrentTenantId()
-  const { data: membership } = await supabase
-    .from('tenant_users')
-    .select('role')
-    .eq('user_id', userId)
-    .eq('tenant_id', tenantId)
-    .eq('status', 'active')
-    .single()
-
-  if (membership?.role) {
-    return membership.role as 'student' | 'teacher' | 'admin'
-  }
-
   // Fall back to JWT claims — they describe the token's own tenant only.
   try {
+    const supabase = await createClient()
     const {
       data: { session },
     } = await supabase.auth.getSession()
