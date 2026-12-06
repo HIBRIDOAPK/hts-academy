@@ -7,6 +7,7 @@ const base = new URL(process.env.HTS_MEASURE_URL ?? 'https://hts-academy-preview
 const tenant = '00000000-0000-0000-0000-000000000001'
 const url = 'https://yaygrlfqfkjamlvbdhjq.supabase.co'
 const serviceKey = process.env.HTS_MEASURE_SERVICE_KEY
+const accessToken = process.env.HTS_MEASURE_ACCESS_TOKEN
 const fixtureIds = []
 const loadTargets = []
 const versions = process.env.HTS_MEASURE_VERSIONS?.split(',').filter(Boolean) ?? ['']
@@ -85,6 +86,9 @@ try {
     const scenarios = versions.flatMap(version => viewports.map(viewport => ({ version, mobile: viewport === 'mobile' })))
     for (const { version, mobile } of scenarios) {
       const context = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
+      if (role === 'admin' && accessToken && base.hostname === 'hts-academy-preview.megamarket-offcial.workers.dev') {
+        await context.addCookies([{ name: 'CF_Authorization', value: accessToken, url: base.origin, httpOnly: true, secure: true, sameSite: 'Lax' }])
+      }
       const versionHeaders = version ? { 'Cloudflare-Workers-Version-Overrides': worker + '="' + version + '"' } : {}
       if (version) await context.route(url => url.origin === base.origin, route => route.continue({
         headers: { ...route.request().headers(), ...versionHeaders },
@@ -126,10 +130,12 @@ try {
         const menu = mobile ? mobileSidebar : page
         const link = menu.locator('a[href="/es/dashboard/' + role + '/courses"]').filter({ visible: true }).first()
         const courseList = { teacher: 'teacher-courses-list', student: 'student-courses-page', admin: 'admin-courses-page' }
-        await measure(page, prefix + '/course-list', () => activate(link), async () => {
-          await page.getByTestId(courseList[role]).waitFor()
-          if (mobile) await mobileSidebar.waitFor({ state: 'hidden' })
-        })
+        await measure(page, prefix + '/course-list', () => activate(link), () => page.getByTestId(courseList[role]).waitFor())
+        if (mobile) {
+          const closed = !await mobileSidebar.isVisible()
+          console.log(JSON.stringify({ label: prefix + '/course-list-menu', closed }))
+          if (!closed) await page.keyboard.press('Escape')
+        }
         if (role === 'teacher') {
           stage = 'course-detail'
           const path = '/dashboard/teacher/courses/' + course.course_id

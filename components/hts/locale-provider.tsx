@@ -6,13 +6,14 @@ import { lazy, Suspense, type ReactNode } from 'react'
 type Locale = 'es' | 'en'
 type ProviderProps = { children: ReactNode }
 
-function localeProvider(locale: Locale, load: () => Promise<{ default: AbstractIntlMessages }>) {
+function localeProvider(locale: Locale, load: () => Promise<{ default: unknown }>) {
   return lazy(async () => {
     const { default: messages } = await load()
     return {
       default: function HtsLocaleMessages({ children }: ProviderProps) {
         return (
-          <NextIntlClientProvider locale={locale} timeZone="America/Lima" messages={messages}>
+          // The same catalogs serve i18n.ts and include arrays read with t.raw().
+          <NextIntlClientProvider locale={locale} timeZone="America/Lima" messages={messages as AbstractIntlMessages}>
             {children}
           </NextIntlClientProvider>
         )
