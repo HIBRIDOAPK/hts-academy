@@ -144,14 +144,23 @@ try {
           stage = 'exam-tab'
           await measure(page, prefix + '/exam-tab', () => page.getByRole('tab', { name: /exámenes|evaluaciones/i }).click(), () => page.getByRole('tabpanel').getByRole('heading', { name: /exámenes|evaluaciones/i }).waitFor())
         }
+        if (role === 'admin' && !mobile) {
+          stage = 'operational-indicators'
+          const indicators = page.getByRole('link', { name: 'Indicadores', exact: true })
+          await measure(page, prefix + '/operational-indicators', () => indicators.click(), () => page.getByTestId('hts-operational-indicators').waitFor())
+        }
         if (role === 'student' && !mobile && process.env.HTS_MEASURE_DRAFT_ACCESS === '1') {
           stage = 'draft-access'
           const draftUrl = new URL('/es/dashboard/student/courses/' + course.course_id, base)
           const response = await page.goto(draftUrl.href, { waitUntil: 'load' })
           const status = response?.status()
-          const denied = status === 404 && !await page.getByRole('heading', { name: course.title, exact: true }).isVisible()
-          console.log(JSON.stringify({ label: prefix + '/draft-access', status, denied }))
-          if (!denied) throw new Error('Expected a 404 for the unpublished course')
+          const notFoundPage = await page.getByRole('heading', { name: 'Página no encontrada', exact: true }).waitFor({ timeout: 4000 }).then(() => true, () => false)
+          // A streamed notFound may keep the status of the document shell.
+          const contentExposed = await page.getByRole('heading', { name: course.title, exact: true }).isVisible()
+            || (await response?.text())?.includes(course.title) === true
+          const denied = (status === 404 || (status === 200 && notFoundPage)) && !contentExposed
+          console.log(JSON.stringify({ label: prefix + '/draft-access', status, notFoundPage, contentExposed, denied }))
+          if (!denied) throw new Error('Expected the unpublished course to be hidden')
         }
       } catch (error) {
         const current = new URL(page.url())
