@@ -30,5 +30,10 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "supabase/functions", "mcp-server", "scripts", "docs/evidence"]
+  "exclude": [
+    "node_modules", "supabase/functions", "mcp-server", "scripts", "docs/evidence",
+    ".cloudflare", ".cloudflare-cf-output", ".vinext", "dist", "test-results", "playwright-report",
+    ".next/types/validator.ts",
+    "cloudflare.config.ts", "vite.config.ts", "vite.generated.ts"
+  ]
 }

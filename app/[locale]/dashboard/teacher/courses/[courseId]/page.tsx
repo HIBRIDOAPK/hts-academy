@@ -224,7 +224,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
       .single(),
     supabase
       .from('certificates')
-      .select('certificate_id, issued_at, verification_code, pdf_url, profiles!certificates_user_id_fkey(full_name, avatar_url)')
+      .select('certificate_id, user_id, issued_at, verification_code, pdf_url, profiles!certificates_user_id_fkey(full_name, avatar_url)')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .order('issued_at', { ascending: false }),
@@ -660,7 +660,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
 
             <CourseStudentsTable
               enrollments={enrollments}
-              issuedCertificates={issuedCertificates}
+              issuedCertificates={issuedCertificates.map(({ certificate_id, user_id }) => ({ id: certificate_id, user_id }))}
               courseId={parseInt(courseId)}
               report={progressReport}
               lessons={publishedLessons}

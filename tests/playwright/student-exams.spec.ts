@@ -88,7 +88,7 @@ test.describe('Student Exam Flows', () => {
   test.describe('Exams List Page', () => {
     test('exams list page loads with exam title', async ({ page }) => {
       test.setTimeout(60_000)
-      await page.goto(EXAMS_LIST_URL, { timeout: 30_000 })
+      await page.goto(EXAMS_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 })
 
       // h1 "Assessments"
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
@@ -99,7 +99,7 @@ test.describe('Student Exam Flows', () => {
 
     test('exam card shows duration and status', async ({ page }) => {
       test.setTimeout(60_000)
-      await page.goto(EXAMS_LIST_URL, { timeout: 30_000 })
+      await page.goto(EXAMS_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 })
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
 
       // Duration: "60 minutes"
@@ -112,7 +112,7 @@ test.describe('Student Exam Flows', () => {
 
     test('exam card has Start Exam action', async ({ page }) => {
       test.setTimeout(60_000)
-      await page.goto(EXAMS_LIST_URL, { timeout: 30_000 })
+      await page.goto(EXAMS_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 })
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
 
       // "Start Exam" link/button

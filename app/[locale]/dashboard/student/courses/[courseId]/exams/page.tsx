@@ -1,58 +1,38 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect, notFound } from 'next/navigation'
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
-import { ExamsExplorer, type StudentExam } from '@/components/student/exams-explorer'
+import { ExamsExplorer } from '@/components/student/exams-explorer'
 import { IconCertificate, IconProgress } from '@tabler/icons-react'
 import { Progress } from '@/components/ui/progress'
 import { getTranslations } from 'next-intl/server'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { requireCourseAccess } from '@/lib/services/course-access-guard'
-
-interface ExamSubmissionScore {
-  score?: number | null
-  exam_scores?: { score?: number | null }[] | { score?: number | null } | null
-}
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
 }
 
 export default async function ExamsPage({ params }: PageProps) {
-  const { courseId } = await params
   const supabase = createAdminClient()
-  const t = await getTranslations('exams.list')
-  const tenantId = await getCurrentTenantId()
-
-  const userId = await getCurrentUserId()
+  const [{ courseId }, t, tenantId, userId] = await Promise.all([
+    params, getTranslations('exams.list'), getCurrentTenantId(), getCurrentUserId(),
+  ])
   if (!userId) redirect('/auth/login')
 
-  // Entitlement gate (#509) — this list exposes the course's exams along with
-  // the student's own graded answers and feedback.
+  // Preserve the entitlement gate before reading any exam or score.
   await requireCourseAccess(supabase, userId, parseInt(courseId))
 
-  // Consolidated query
+  // Answers and feedback belong to the result screen, not the list payload.
   const { data: exams, error } = await supabase
     .from('exams')
     .select(`
-        *,
-        courses(*),
+        exam_id, title, description, duration, sequence,
+        courses(title),
         exam_submissions (
-            submission_id,
-            student_id,
-            submission_date,
             score,
             review_status,
-            exam_answers (
-                answer_id,
-                question_id,
-                answer_text,
-                is_correct,
-                feedback
-            ),
-            exam_scores (
-                score_id,
-                score
-            )
+            exam_scores (score)
         )
     `)
     .eq('course_id', parseInt(courseId))
@@ -98,13 +78,14 @@ export default async function ExamsPage({ params }: PageProps) {
   const courseData = firstExam?.courses
   const courseTitle = (Array.isArray(courseData) ? courseData[0]?.title : (courseData as { title?: string | null } | null | undefined)?.title) || 'Course'
 
-  const completedExams = exams.filter(exam => {
-    const subs = exam.exam_submissions
-    const submission = Array.isArray(subs) ? subs[0] : (subs as ExamSubmissionScore | null | undefined)
-    if (!submission) return false
-    const score = submission.score ?? (Array.isArray(submission.exam_scores) ? submission.exam_scores[0]?.score : (submission.exam_scores as { score?: number | null } | null | undefined)?.score)
-    return score !== undefined && score !== null
-  }).length
+  const examCards = exams.map(({ exam_id, title, description, duration, sequence, exam_submissions }) => ({
+    exam_id, title, description, duration, sequence,
+    exam_submissions: exam_submissions.map(({ score, review_status, exam_scores }) => ({
+      score: score ?? (Array.isArray(exam_scores) ? exam_scores[0]?.score : (exam_scores as { score?: number } | null)?.score) ?? null,
+      review_status,
+    })),
+  }))
+  const completedExams = examCards.filter(exam => exam.exam_submissions[0]?.score != null).length
   const totalExams = exams.length
   const progressPercent = (completedExams / totalExams) * 100
 
@@ -128,8 +109,9 @@ export default async function ExamsPage({ params }: PageProps) {
       </div>
 
       <ExamsExplorer
-        exams={exams.map((exam) => ({ ...exam, courses: undefined })) as unknown as StudentExam[]}
+        exams={examCards}
         courseId={courseId}
+        prefetch={isHtsPrivatePreview() ? false : undefined}
       />
     </PageShell>
   )

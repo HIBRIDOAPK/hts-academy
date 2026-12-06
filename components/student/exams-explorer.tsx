@@ -11,26 +11,21 @@ export interface StudentExam {
   title: string
   description: string | null
   sequence: number | null
-  /** Passed straight through to ExamCard */
-  [key: string]: unknown
+  duration: number | null
+  exam_submissions: { score: number | null; review_status: string | null }[]
 }
 
 type Status = 'all' | 'not_started' | 'submitted' | 'completed'
 type Sort = 'order' | 'title'
 
 function examStatus(exam: StudentExam): Exclude<Status, 'all'> {
-  const subs = exam.exam_submissions as
-    | { score?: number | null; exam_scores?: { score?: number | null }[] | null }[]
-    | null
-    | undefined
-  const submission = subs?.[0]
+  const submission = exam.exam_submissions[0]
   if (!submission) return 'not_started'
-  const score = submission.score ?? submission.exam_scores?.[0]?.score
-  return score !== undefined && score !== null ? 'completed' : 'submitted'
+  return submission.score !== null ? 'completed' : 'submitted'
 }
 
 /** Search / status filter / sort for a student's exam list. */
-export function ExamsExplorer({ exams, courseId }: { exams: StudentExam[]; courseId: string }) {
+export function ExamsExplorer({ exams, courseId, prefetch }: { exams: StudentExam[]; courseId: string; prefetch?: boolean }) {
   const t = useTranslations('exams.list')
   const locale = useLocale()
   const [search, setSearch] = useState('')
@@ -110,7 +105,7 @@ export function ExamsExplorer({ exams, courseId }: { exams: StudentExam[]; cours
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {visible.map((exam) => (
-            <ExamCard key={exam.exam_id} exam={exam} courseId={courseId} />
+            <ExamCard key={exam.exam_id} exam={exam} courseId={courseId} locale={locale} prefetch={prefetch} />
           ))}
         </div>
       )}

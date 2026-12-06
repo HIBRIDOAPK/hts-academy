@@ -6,18 +6,21 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { IconFileText, IconClock, IconChartBar, IconCheck, IconChevronRight, IconHourglass } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
+import type { StudentExam } from '@/components/student/exams-explorer';
 
 interface ExamCardProps {
-    exam: any;
+    exam: StudentExam;
     courseId: string;
+    locale: string;
+    prefetch?: boolean;
 }
 
-export default function ExamCard({ exam, courseId }: ExamCardProps) {
-    const submission = exam.exam_submissions?.[0];
-    const score = submission?.score ?? submission?.exam_scores?.[0]?.score;
+export default function ExamCard({ exam, courseId, locale, prefetch }: ExamCardProps) {
+    const submission = exam.exam_submissions[0];
+    const score = submission?.score;
     const hasScore = score !== undefined && score !== null;
     const hasSubmission = !!submission;
-    const reviewStatus = submission?.review_status as string | null;
+    const reviewStatus = submission?.review_status;
 
     // 3 states: completed (has score), submitted (has submission but no score), not started
     const isCompleted = hasSubmission && hasScore;
@@ -35,9 +38,8 @@ export default function ExamCard({ exam, courseId }: ExamCardProps) {
             ? "bg-warning/15 text-warning"
             : "bg-brand-tint text-brand-text group-hover:bg-primary group-hover:text-primary-foreground";
 
-    const linkHref = (isCompleted || isSubmitted)
-        ? `/dashboard/student/courses/${courseId}/exams/${withSlug(exam.exam_id, exam.title)}/result`
-        : `/dashboard/student/courses/${courseId}/exams/${withSlug(exam.exam_id, exam.title)}`;
+    const examPath = `/${locale}/dashboard/student/courses/${courseId}/exams/${withSlug(exam.exam_id, exam.title)}`;
+    const linkHref = hasSubmission ? `${examPath}/result` : examPath;
 
     return (
         <Card className="hover:shadow-md transition-all duration-300 border-muted-foreground/10 group overflow-hidden">
@@ -118,7 +120,7 @@ export default function ExamCard({ exam, courseId }: ExamCardProps) {
                                 </div>
                             )}
 
-                            <Link href={linkHref} className="w-full sm:w-auto">
+                            <Link href={linkHref} prefetch={prefetch} className="w-full sm:w-auto">
                                 <button className={cn(
                                     "w-full flex items-center justify-center gap-2 py-2.5 sm:py-2 px-4 rounded-xl font-semibold transition-all text-sm",
                                     isCompleted
