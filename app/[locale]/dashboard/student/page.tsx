@@ -2,6 +2,7 @@ import { withSlug } from '@/lib/slug'
 import type { ComponentProps } from 'react'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { createClient as createSessionClient } from '@/lib/supabase/server'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { WelcomeHero } from '@/components/student/welcome-hero'
 import { StatsCards } from '@/components/student/stats-cards'
@@ -34,6 +35,15 @@ interface DashboardEnrollmentRow {
 
 async function getData(userId: string, tenantId: string) {
   const supabase = createAdminClient()
+  const preview = isHtsPrivatePreview()
+  const allowedCourses = fetchAccessibleCourseIds(supabase, userId, tenantId)
+  const upcoming = (client: ReturnType<typeof createAdminClient>) => client
+    .from('exams')
+    .select(preview ? 'exam_id, title, exam_date, course:courses!inner(course_id)' : 'exam_id, title, exam_date, course:courses(title)')
+    .eq('tenant_id', tenantId)
+    .gte('exam_date', new Date().toISOString())
+    .order('exam_date', { ascending: true })
+    .limit(preview ? 3 : 5)
 
   const [enrollments, examSubmissions, lessonCompletions, upcomingExams, activeSubscription, accessibleCourseIds] = await Promise.all([
     supabase
@@ -65,16 +75,9 @@ async function getData(userId: string, tenantId: string) {
 
     supabase.from('lesson_completions').select('lesson_id', { count: 'exact', head: true }).eq('user_id', userId),
 
-    supabase
-      .from('exams')
-      .select(`
-        exam_id, title, exam_date,
-        course:courses(title)
-      `)
-      .eq('tenant_id', tenantId)
-      .gte('exam_date', new Date().toISOString())
-      .order('exam_date', { ascending: true })
-      .limit(5),
+    preview ? allowedCourses.then(async ids => ids.size
+      ? upcoming(await createSessionClient()).eq('status', 'published').eq('course.status', 'published')
+      : { data: [] }) : upcoming(supabase),
 
     supabase
       .from('subscriptions')
@@ -87,7 +90,7 @@ async function getData(userId: string, tenantId: string) {
       .limit(1),
 
     // Access is decided by entitlements; the enrollment row only carries progress.
-    fetchAccessibleCourseIds(supabase, userId, tenantId),
+    allowedCourses,
   ])
 
   if (enrollments.error) throw new Error(enrollments.error.message)

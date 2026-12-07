@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
@@ -57,6 +58,11 @@ export const getActiveMemberRole = cache(
   async (): Promise<'student' | 'teacher' | 'admin' | null> => {
     const userId = await getCurrentUserId()
     if (!userId) return null
+
+    if (process.env.HTS_PRIVATE_PREVIEW === 'true') {
+      const role = (await headers()).get('x-hts-active-member-role')
+      if (role === 'student' || role === 'teacher' || role === 'admin') return role
+    }
 
     const supabase = await createClient()
     const { data: membership } = await supabase

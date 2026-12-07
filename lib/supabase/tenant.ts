@@ -79,11 +79,11 @@ export async function getCurrentUserId(): Promise<string | null> {
  * Use this instead of supabase.auth.getUser() when you need user properties
  * beyond just the ID (email, user_metadata, created_at).
  */
-export async function getSessionUser() {
+export const getSessionUser = cache(async () => {
   const supabase = await createClient()
   const { data: { session } } = await supabase.auth.getSession()
   return session?.user ?? null
-}
+})
 
 /**
  * Get the default tenant (for single-tenant backward compat).

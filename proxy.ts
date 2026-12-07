@@ -172,6 +172,7 @@ export default async function proxy(request: NextRequest) {
   request.headers.delete('x-user-id')
   request.headers.delete('x-tenant-id')
   request.headers.delete('x-hts-catalog-admin-route')
+  request.headers.delete('x-hts-active-member-role')
 
   // The private HTS preview must not render a self-registration form.
   // Redirect at the request boundary before page streaming or tenant lookups.
@@ -616,7 +617,16 @@ export default async function proxy(request: NextRequest) {
 
   // Allow access — copy ALL Set-Cookie headers (not just the first one)
   // so refreshed JWT tokens from tenant sync are fully propagated.
-  const finalResponse = intlResponse
+  // The HTS dashboard and its actions can reuse the active membership already
+  // checked above. Rebuild next-intl's request-header snapshot after validation.
+  let finalResponse = intlResponse
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && tenantId === DEFAULT_TENANT_ID
+    && (normalizedPath === '/dashboard' || normalizedPath.startsWith('/dashboard/'))) {
+    request.headers.set('x-hts-active-member-role', userRole)
+    finalResponse = intlMiddleware(request)
+    finalResponse.headers.set('x-tenant-id', tenantId)
+    finalResponse.headers.set('x-user-id', user.id)
+  }
   for (const cookie of supabaseResponse.headers.getSetCookie()) {
     finalResponse.headers.append('set-cookie', cookie)
   }
