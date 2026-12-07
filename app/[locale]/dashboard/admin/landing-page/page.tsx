@@ -3,15 +3,15 @@ import { redirect } from 'next/navigation'
 import { getCurrentTenantId } from '@/lib/supabase/tenant'
 import { getLandingPages } from '@/app/actions/admin/landing-pages'
 import { getAllSettingsByCategory } from '@/app/actions/admin/settings'
-import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
 import { LandingPagesClient } from '@/components/admin/landing-page/landing-pages-client'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PUCK_TEMPLATES } from '@/lib/puck/templates'
 import { getLandingData } from '@/lib/puck/utils/landing-data'
 import { normalizeIntegerId } from '@/lib/puck/utils/collect-bound-ids'
 import type { CourseLandingIntent } from '@/components/admin/landing-page/landing-pages-client'
-import { getTranslations } from 'next-intl/server'
 import { getTenantAiEnabled } from '@/lib/ai/ui-flags'
+import Link from 'next/link'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 /**
  * Whether a page is this course's sales page: a CourseHero bound to it, top level or in a zone.
@@ -28,15 +28,14 @@ function isCourseSalesPage(data: unknown, courseId: string): boolean {
 }
 
 interface PageProps {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{ newForCourse?: string | string[] }>
 }
 
-export default async function LandingPageAdminPage({ searchParams }: PageProps) {
+export default async function LandingPageAdminPage({ searchParams, params }: PageProps) {
   const role = await getUserRole()
   if (role !== 'admin') redirect('/dashboard/admin')
 
-  const t = await getTranslations('landingPageBuilder')
-  const tBreadcrumbs = await getTranslations('dashboard.admin.breadcrumbs')
   const tenantId = await getCurrentTenantId()
 
   // Check plan
@@ -78,10 +77,12 @@ export default async function LandingPageAdminPage({ searchParams }: PageProps) 
   // Branding settings so the builder can edit logo/colors inline without leaving
   const settingsResult = await getAllSettingsByCategory()
   const brandingSettings = settingsResult.success ? (settingsResult.data?.general ?? {}) : {}
+  const { locale } = await params
 
   return (
     <div className="min-h-screen bg-background">
       <main className="px-4 py-6 sm:px-6 lg:px-8">
+        {isHtsPrivatePreview() && <Link prefetch={false} href={`/${locale}/dashboard/admin/landing-page/catalogo`} className="mb-4 inline-flex rounded-md border px-4 py-2 text-sm hover:underline">Administrar catálogo comercial</Link>}
         <LandingPagesClient
           pages={pages}
           plan={plan}

@@ -171,6 +171,7 @@ export default async function proxy(request: NextRequest) {
   // Strip first, re-set after verification.
   request.headers.delete('x-user-id')
   request.headers.delete('x-tenant-id')
+  request.headers.delete('x-hts-catalog-admin-route')
 
   // The private HTS preview must not render a self-registration form.
   // Redirect at the request boundary before page streaming or tenant lookups.
@@ -178,6 +179,11 @@ export default async function proxy(request: NextRequest) {
     const parts = pathname.split('/').filter(Boolean)
     const hasLocale = locales.includes(parts[0] as (typeof locales)[number])
     const route = hasLocale ? parts.slice(1) : parts
+    // Server Actions are callable through a POST. Bind catalog edits to the
+    // canonical URL covered by Cloudflare Access before next-intl clones headers.
+    if (hasLocale && route.join('/') === 'dashboard/admin/landing-page/catalogo') {
+      request.headers.set('x-hts-catalog-admin-route', '1')
+    }
     const isSignup = route.length === 2 && route[0] === 'auth' && route[1] === 'sign-up'
     const isCreateSchool = route.length === 1 && route[0] === 'create-school'
     if (isSignup || isCreateSchool) {
@@ -421,7 +427,10 @@ export default async function proxy(request: NextRequest) {
   intlResponse.headers.set('x-tenant-id', tenantId)
   const hasAuthCookies = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
 
-  if (isPublicRoute && !hasAuthCookies) {
+  const isCommercialRead = process.env.HTS_PRIVATE_PREVIEW === 'true'
+    && (request.method === 'GET' || request.method === 'HEAD')
+    && (normalizedPath === '/catalogo' || normalizedPath.startsWith('/catalogo/'))
+  if (isPublicRoute && (!hasAuthCookies || isCommercialRead)) {
     // Fast path: unauthenticated user on public page — zero auth API calls
     return intlResponse
   }

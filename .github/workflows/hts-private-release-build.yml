@@ -2,7 +2,19 @@ name: HTS compilacion de entrega privada
 on:
   push:
     branches: [hts-alta-privada]
-    paths: ['.github/workflows/hts-private-release-build.yml', 'scripts/prepare-hts-worker.mjs', 'package.json', 'package-lock.json', 'next.config.ts', 'proxy.ts']
+    paths:
+      - '.github/workflows/hts-private-release-build.yml'
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'public/**'
+      - 'scripts/hts/**'
+      - 'scripts/prepare-hts-worker.mjs'
+      - 'tests/unit/hts-commercial-catalog.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.ts'
+      - 'proxy.ts'
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,10 +44,13 @@ jobs:
         run: npx --no-install vinext init --platform=cloudflare --name hts-academy-preview --cdn-cache=none --data-cache=none --image-optimization=none
       - name: Configurar dependencias compatibles con Workers
         run: node scripts/prepare-hts-worker.mjs --preview
+      - name: Probar actualizaciones del catálogo
+        run: npx --no-install vitest run tests/unit/hts-commercial-catalog.test.ts
       - name: Compilar Worker sin publicar ni usar credenciales
         run: npm run build:vinext
       - name: Verify preview release configuration and build inventory (not deployable credentials)
         run: |
+          set -o pipefail
           grep -F 'hts-academy-preview' cloudflare.config.ts
           grep -F 'workersDev: true' cloudflare.config.ts
           grep -F 'previewUrls: false' cloudflare.config.ts
@@ -51,6 +66,7 @@ jobs:
           test "$bytes" -le 67108864
           gzip_bytes=$(find "$bundle" -type f ! -name '*.map' -print0 | xargs -0 -r -n1 sh -c 'gzip -c "$1" | wc -c' _ | awk '{sum += $1} END {printf "%.0f", sum}')
           printf 'commit=%s\nworker=hts-academy-preview\nmode=private\ncredentials=synthetic-only\nsource_maps=%s\nbytes=%s\nestimated_gzip_bytes=%s\n' "$GITHUB_SHA" "$map_count" "$bytes" "$gzip_bytes" | tee hts-worker-release-report.txt
+          node scripts/hts/check-worker-budget.mjs .cloudflare/output/v1/workers/default | tee -a hts-worker-release-report.txt
           find .cloudflare/output/v1 -maxdepth 4 -type d | sort | tee -a hts-worker-release-report.txt
           echo "This run is compile-only. Never deploy the synthetic-key build."
       - uses: actions/upload-artifact@v4

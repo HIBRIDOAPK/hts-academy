@@ -25,6 +25,7 @@ import {
   InputGroupButton,
 } from '@/components/ui/input-group'
 import { getSafeNextPath } from '@/lib/auth/safe-next-path'
+import { jwtClaims } from '@/lib/supabase/session-cookie'
 import { useAnalytics } from '@/lib/analytics/client'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import { toAuthFailureCode } from '@/lib/analytics/auth-failure-codes'
@@ -79,17 +80,9 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
         session = refreshed.session ?? session
       }
 
-      // Get user role to redirect to the correct dashboard
-      let userRole = 'student'
-
-      if (session?.access_token) {
-        try {
-          const payload = JSON.parse(atob(session.access_token.split('.')[1]))
-          userRole = payload.user_role || 'student'
-        } catch (e) {
-          console.error('Error parsing token for role:', e)
-        }
-      }
+      const claims = session?.access_token ? jwtClaims(session.access_token) : null
+      const hintedRole = allowSignup ? claims?.user_role : claims?.tenant_role ?? claims?.user_role
+      const userRole = hintedRole === 'teacher' || hintedRole === 'admin' ? hintedRole : 'student'
 
       // The session is already in hand here, so this is the cheapest place in
       // the app to bind the anonymous visitor to a profile. Name/email follow a
@@ -179,7 +172,7 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
                 <div className="flex items-center">
                   <Label htmlFor="password">{t('password')}</Label>
                   <Link
-                    href="/auth/forgot-password"
+                    href={`/${locale}/auth/forgot-password`}
                     data-testid="login-forgot-password-link"
                     className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
                   >
