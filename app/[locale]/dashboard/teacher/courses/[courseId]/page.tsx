@@ -63,7 +63,7 @@ import { canManageCourse } from '@/lib/courses/teacher-access'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
-  params: Promise<{ courseId: string }>
+  params: Promise<{ courseId: string; locale: string }>
   searchParams: Promise<{ tab?: string | string[] }>
 }
 
@@ -95,7 +95,7 @@ function getInitials(name: string | null | undefined) {
 }
 
 export default async function CourseManagementPage({ params, searchParams }: PageProps) {
-  const { courseId } = await params
+  const { courseId, locale } = await params
   const activeTab = resolveTab((await searchParams).tab)
   const supabase = await createClient()
   const t = await getTranslations('dashboard.teacher.manageCourse')
@@ -175,6 +175,8 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // The welcome offer is for the author of a published course, not for an
   // admin browsing someone else's; the feed count is only read when it could show.
   const htsPreview = isHtsPrivatePreview()
+  const coursePath = `${htsPreview ? `/${locale}` : ''}/dashboard/teacher/courses/${courseId}`
+  const prefetchCourseLinks = htsPreview ? false : undefined
   const communityEnabledP = htsPreview ? Promise.resolve(false) : isCommunityEnabled(tenantId)
   const welcomeEligible = course.status === 'published' && isOwner
   const feedHasPostsP = !htsPreview && welcomeEligible
@@ -343,13 +345,13 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                 {course.status === 'published' && (
                   <ShareButton path={`/courses/${course.course_id}`} title={course.title} />
                 )}
-                <Link href={`/dashboard/teacher/courses/${courseId}/preview`} data-tour="course-preview">
+                <Link href={`${coursePath}/preview`} prefetch={prefetchCourseLinks} data-tour="course-preview">
                   <Button variant="outline" size="sm" className="gap-2">
                     <IconEye className="h-3.5 w-3.5" />
                     {t('tabs.preview')}
                   </Button>
                 </Link>
-                <Link href={`/dashboard/teacher/courses/${courseId}/analytics`}>
+                <Link href={`${coursePath}/analytics`} prefetch={prefetchCourseLinks}>
                   <Button variant="outline" size="sm" className="gap-2">
                     <IconChartBar className="h-3.5 w-3.5" />
                     {t('analytics')}
@@ -372,7 +374,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                     {tc('title')}
                   </Button>
                 )}
-                <Link href={`/dashboard/teacher/courses/${courseId}/settings`} data-tour="course-settings">
+                <Link href={`${coursePath}/settings`} prefetch={prefetchCourseLinks} data-tour="course-settings">
                   <Button variant="outline" size="sm" className="gap-2">
                     <IconSettings className="h-3.5 w-3.5" />
                     {t('settings')}
@@ -422,7 +424,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
           <TabsContent value="lessons" className="space-y-4" data-tour="course-lessons">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">{t('curriculum.title')}</h2>
-              <Link href={`/dashboard/teacher/courses/${courseId}/lessons/new`}>
+              <Link href={`${coursePath}/lessons/new`} prefetch={prefetchCourseLinks}>
                 <Button size="sm" className="gap-2">
                   <IconPlus className="h-3.5 w-3.5" />
                   {t('curriculum.addLesson')}
@@ -440,7 +442,8 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                   <Card key={lesson.id} className="group relative transition-all duration-200 hover:shadow-md">
                       <CardContent className="flex items-center justify-between p-4">
                         <Link
-                          href={`/dashboard/teacher/courses/${courseId}/lessons/${lesson.id}`}
+                          href={`${coursePath}/lessons/${lesson.id}`}
+                          prefetch={prefetchCourseLinks}
                           className="absolute inset-0 rounded-[inherit]"
                           aria-label={t('curriculum.editLesson')}
                         />
@@ -500,7 +503,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                         <Button
                           className="gap-2"
                           nativeButton={false}
-                          render={<Link href={`/dashboard/teacher/courses/${courseId}/lessons/new?from=new-course`} />}
+                          render={<Link href={`${coursePath}/lessons/new?from=new-course`} prefetch={prefetchCourseLinks} />}
                         >
                           <IconPlus className="h-4 w-4" />
                           {t('curriculum.createFirst')}
@@ -588,7 +591,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
           <TabsContent value="exams" className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">{t('assessments.title')}</h2>
-              <Link href={`/dashboard/teacher/courses/${courseId}/exams/new`}>
+              <Link href={`${coursePath}/exams/new`} prefetch={prefetchCourseLinks}>
                 <Button size="sm" className="gap-2">
                   <IconPlus className="h-3.5 w-3.5" />
                   {t('assessments.addExam')}
@@ -600,7 +603,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                 items={exams.map((exam) => ({ id: exam.exam_id, title: exam.title ?? '', status: exam.status, createdAt: exam.created_at, sequence: exam.sequence, content: (
                   <div className="flex items-center gap-3">
                     <BulkContentCheckbox id={exam.exam_id} title={exam.title ?? ''} />
-                    <Link href={`/dashboard/teacher/courses/${courseId}/exams/${exam.exam_id}`} className="min-w-0 flex-1">
+                    <Link href={`${coursePath}/exams/${exam.exam_id}`} prefetch={prefetchCourseLinks} className="min-w-0 flex-1">
                     <Card className="group transition-all duration-200 hover:shadow-md cursor-pointer">
                       <CardContent className="flex items-center justify-between p-4">
                         <div className="flex items-center gap-4">
@@ -639,7 +642,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                     <p className="text-sm text-muted-foreground max-w-sm mb-6">
                       {t('assessments.description')}
                     </p>
-                    <Link href={`/dashboard/teacher/courses/${courseId}/exams/new`}>
+                    <Link href={`${coursePath}/exams/new`} prefetch={prefetchCourseLinks}>
                       <Button className="gap-2">
                         <IconPlus className="h-4 w-4" />
                         {t('assessments.createFirst')}

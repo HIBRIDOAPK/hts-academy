@@ -154,7 +154,7 @@ export default async function TeacherDashboard() {
                   {t('promptTemplates')}
                 </Button>
               </Link>}
-              <Link href="/dashboard/teacher/courses/new" data-tour="sidebar-create-course">
+              <Link href={`${courseBase}/new`} prefetch={privatePreview ? false : undefined} data-tour="sidebar-create-course">
                 <Button size="sm" className="gap-2">
                   <IconPlus className="h-3.5 w-3.5" />
                   {t('createCourse')}
@@ -363,7 +363,7 @@ export default async function TeacherDashboard() {
                     <IconBook className="h-5 w-5 text-muted-foreground/60" />
                   </div>
                   <p className="text-sm text-muted-foreground">{t('courses.noCourses')}</p>
-                  <Link href="/dashboard/teacher/courses/new">
+                  <Link href={`${courseBase}/new`} prefetch={privatePreview ? false : undefined}>
                     <Button variant="link" size="sm" className="mt-1">{t('courses.createFirst')}</Button>
                   </Link>
                 </div>
