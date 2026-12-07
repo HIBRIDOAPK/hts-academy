@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { captureAnonymousLogin } from './capture-anonymous-login.mjs'
 
 const [outputDirectory, stagingDirectory, previousVersion] = process.argv.slice(2)
 if (!outputDirectory || !stagingDirectory || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(previousVersion ?? '')) {
@@ -25,6 +26,8 @@ const publicRoutes = entries.filter(entry => entry.name !== '_next' && !entry.na
 await mkdir(stage)
 await Promise.all(['bundle', 'assets'].map(directory => cp(join(output, directory), join(stage, directory), { recursive: true })))
 await cp(new URL('./worker-release-entry.mjs', import.meta.url), join(stage, 'bundle', 'hts-release.js'))
+await cp(new URL('./anonymous-login-asset.mjs', import.meta.url), join(stage, 'bundle', 'anonymous-login-asset.mjs'))
+await captureAnonymousLogin(stage, manifest)
 
 const config = {
   name: worker,
@@ -36,7 +39,7 @@ const config = {
   no_bundle: true,
   find_additional_modules: true,
   rules: [
-    { type: 'ESModule', globs: ['**/*.js'], fallthrough: true },
+    { type: 'ESModule', globs: ['**/*.js', '**/*.mjs'], fallthrough: true },
     { type: 'CompiledWasm', globs: ['**/*.wasm'], fallthrough: true },
     { type: 'Text', globs: ['**/*.css'] },
   ],

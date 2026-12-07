@@ -8,7 +8,6 @@ import { loadChallengesEnabled } from "@/lib/challenges/links"
 import { ModeToggle } from "@/components/mode-toggle"
 import { UserNav } from "@/components/user-nav"
 import { LanguageSwitcher } from "@/components/language-switcher"
-import { GamificationHeaderCard } from "@/components/gamification/gamification-header-card"
 import { VerifyEmailBanner } from "@/components/shared/verify-email-banner"
 import { AccessCutoffBanner } from "@/components/shared/access-cutoff-banner"
 import { FeeStandingBanner } from "@/components/admin/platform-fees/fee-standing-banner"
@@ -37,6 +36,9 @@ export default async function DashboardLayout({
             .then((tenantId) => loadChallengesEnabled(createAdminClient(), tenantId))
             .catch(() => false) : Promise.resolve(false),
     ])
+    const GamificationHeaderCard = role === 'student' && features.advancedGamification
+        ? (await import('@/components/gamification/gamification-header-card')).GamificationHeaderCard
+        : null
 
     return (
         // One unread-count poll for the sidebar Community badge and the
@@ -56,7 +58,7 @@ export default async function DashboardLayout({
                                 `lg` the same card is reachable in the avatar
                                 dropdown (see components/user-nav.tsx), so the two
                                 breakpoints must stay in lockstep. */}
-                            {role === 'student' && features.advancedGamification && (
+                            {GamificationHeaderCard && (
                                 <div className="hidden lg:block">
                                     <GamificationHeaderCard />
                                 </div>

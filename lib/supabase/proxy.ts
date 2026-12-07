@@ -1,17 +1,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import type { User } from '@supabase/supabase-js'
 import { cookieDomainForHost } from '@/lib/tenant/cookie-domain'
 
-export async function updateSession(request: NextRequest): Promise<{ response: NextResponse; user: User | null }> {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+export async function updateSession(request: NextRequest) {
+  // Callers only copy cookies from this response. The final middleware response
+  // forwards request headers after validation.
+  const supabaseResponse = NextResponse.next()
 
   // The anonymous path does not need a Supabase client or its auth machinery.
   // Keep token validation and refresh identical for requests with a session.
   if (!request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'))) {
-    return { response: supabaseResponse, user: null }
+    return { response: supabaseResponse, user: null, supabase: null }
   }
 
   const cookieDomain = cookieDomainForHost(request.headers.get('x-forwarded-host') || request.headers.get('host'))
@@ -28,9 +27,6 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
-          })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, {
               ...options,
@@ -68,5 +64,5 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
     }
   }
 
-  return { response: supabaseResponse, user }
+  return { response: supabaseResponse, user, supabase }
 }

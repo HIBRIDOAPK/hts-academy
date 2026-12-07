@@ -22,11 +22,7 @@ import * as motion from 'motion/react-client'
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { Suspense } from 'react'
-import { AiSetupGate } from '@/components/ai/ai-setup-gate'
-import { CourseArchitectCta } from '@/components/teacher/course-architect/course-architect-cta'
 import { OnboardingChecklist } from '@/components/shared/onboarding-checklist'
-import { UnansweredQuestionsCard } from '@/components/community/unanswered-questions-card'
-import { PromptsToGradeCard } from '@/components/community/prompts-to-grade-card'
 import { TeacherDashboardTour } from '@/components/tours/teacher-dashboard-tour'
 import { getUiState } from '@/lib/supabase/ui-state'
 import { isTourCompleted, areToursEnabled, isChecklistDismissed, checklistStateKey } from '@/lib/ui-state-keys'
@@ -51,6 +47,10 @@ export default async function TeacherDashboard() {
 
   const privatePreview = isHtsPrivatePreview()
   const features = institutionFeatureFlags(privatePreview)
+  const communityCards = features.community ? Promise.all([
+    import('@/components/community/unanswered-questions-card'),
+    import('@/components/community/prompts-to-grade-card'),
+  ]) : null
   const courseBase = `/${locale}/dashboard/teacher/courses`
   const profileAndUiState = Promise.all([
     supabase.from('profiles').select('full_name').eq('id', userId).single(),
@@ -118,6 +118,14 @@ export default async function TeacherDashboard() {
   const totalStudents = courses.reduce((total, course) => total + (course.tenant_enrollments?.[0]?.count ?? 0), 0)
   const totalLessons = courses.reduce((acc, c) => acc + (c.lessons?.[0]?.count ?? 0), 0)
   const totalPendingReviews = submissionsRes.count ?? 0
+  const community = communityCards ? await communityCards : null
+  const AiActions = features.ai && totalCourses === 0
+    ? await Promise.all([import('@/components/ai/ai-setup-gate'), import('@/components/teacher/course-architect/course-architect-cta')])
+    : null
+  const UnansweredQuestionsCard = community?.[0].UnansweredQuestionsCard
+  const PromptsToGradeCard = community?.[1].PromptsToGradeCard
+  const AiSetupGate = AiActions?.[0].AiSetupGate
+  const CourseArchitectCta = AiActions?.[1].CourseArchitectCta
 
   return (
     <PageShell variant="default" data-testid="teacher-dashboard">
@@ -238,16 +246,16 @@ export default async function TeacherDashboard() {
       </div>
 
       {/* Unanswered questions in the teacher's courses (#875) */}
-      {features.community && <Suspense fallback={null}>
+      {UnansweredQuestionsCard && <Suspense fallback={null}>
         <UnansweredQuestionsCard tenantId={tenantId} courses={courses} />
       </Suspense>}
 
       {/* Answers to graded discussion prompts waiting for a grade (#873) */}
-      {features.community && <Suspense fallback={null}>
+      {PromptsToGradeCard && <Suspense fallback={null}>
         <PromptsToGradeCard tenantId={tenantId} courses={courses} />
       </Suspense>}
 
-      {features.ai && totalCourses === 0 && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
+      {AiSetupGate && CourseArchitectCta && <AiSetupGate><CourseArchitectCta /></AiSetupGate>}
 
       {/* Getting Started Checklist — shown until dismissed */}
       <OnboardingChecklist

@@ -4,7 +4,6 @@ import { updateSession } from '@/lib/supabase/proxy'
 import { accessTokenFromCookies, jwtClaims } from '@/lib/supabase/session-cookie'
 import { getSafeNextPath } from '@/lib/auth/safe-next-path'
 import { isProtectedPath } from '@/lib/auth/route-access'
-import { cookieDomainForHost } from '@/lib/tenant/cookie-domain'
 import { guardChallengePath } from '@/lib/challenges/proxy-guard'
 import { createServerClient } from '@supabase/ssr'
 import { locales, defaultLocale } from './i18n'
@@ -370,19 +369,19 @@ export default async function proxy(request: NextRequest) {
   })
   if (challengeNotFound) return challengeNotFound
 
-  // --- Intl Middleware ---
-  const intlResponse = intlMiddleware(request)
-
-  if (intlResponse.headers.get('x-middleware-rewrite')) {
-    // It's a rewrite, continue
-  } else if (intlResponse.status >= 300 && intlResponse.status < 400) {
-    return intlResponse
-  }
-
   // --- Path normalization ---
   const segments = pathname.split('/')
   const locale = segments[1]
   const hasValidLocale = (locales as readonly string[]).includes(locale)
+  const normalizedPath = hasValidLocale ? `/${segments.slice(2).join('/')}` : pathname
+  const htsDashboard = process.env.HTS_PRIVATE_PREVIEW === 'true' && tenantId === DEFAULT_TENANT_ID
+    && hasValidLocale && (normalizedPath === '/dashboard' || normalizedPath.startsWith('/dashboard/'))
+
+  // Canonical HTS dashboard URLs already encode their locale. Run next-intl
+  // once after auth so it snapshots the verified identity and membership.
+  const intlResponse = htsDashboard ? undefined : intlMiddleware(request)
+  if (intlResponse && intlResponse.status >= 300 && intlResponse.status < 400
+    && !intlResponse.headers.get('x-middleware-rewrite')) return intlResponse
 
   // --- Guarantee a locale prefix before any auth / membership logic ---
   // Server Actions and RSC navigations can reach the middleware on a locale-less
@@ -406,11 +405,6 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(localizedUrl)
   }
 
-  const cleanPath = hasValidLocale
-    ? `/${segments.slice(2).join('/')}`
-    : pathname
-  const normalizedPath = cleanPath === '' ? '/' : cleanPath
-
   // Which paths need a session.
   //
   // This used to be the other way round: an allow-list of public routes, with
@@ -425,27 +419,25 @@ export default async function proxy(request: NextRequest) {
   const isPublicRoute = !isProtectedRoute
 
   // --- Public routes: skip auth entirely when no cookies ---
-  intlResponse.headers.set('x-tenant-id', tenantId)
+  intlResponse?.headers.set('x-tenant-id', tenantId)
   const hasAuthCookies = request.cookies.getAll().some(c => c.name.startsWith('sb-'))
 
   const isCommercialRead = process.env.HTS_PRIVATE_PREVIEW === 'true'
     && (request.method === 'GET' || request.method === 'HEAD')
     && (normalizedPath === '/catalogo' || normalizedPath.startsWith('/catalogo/'))
-  if (isPublicRoute && (!hasAuthCookies || isCommercialRead)) {
+  if (intlResponse && isPublicRoute && (!hasAuthCookies || isCommercialRead)) {
     // Fast path: unauthenticated user on public page — zero auth API calls
     return intlResponse
   }
 
   // --- Auth session validation (1 auth API call via getUser()) ---
   // Only runs when auth cookies exist (skip for bots, crawlers, unauthenticated visitors)
-  const { response: supabaseResponse, user } = await updateSession(request)
-  supabaseResponse.headers.set('x-tenant-id', tenantId)
+  const { response: supabaseResponse, user, supabase } = await updateSession(request)
 
   // Set user ID header so server components can read it without calling getUser() again
   if (user) {
     request.headers.set('x-user-id', user.id)
-    intlResponse.headers.set('x-user-id', user.id)
-    supabaseResponse.headers.set('x-user-id', user.id)
+    intlResponse?.headers.set('x-user-id', user.id)
   }
 
   // Read JWT claims from the cookie (no network call). `accessTokenFromCookies`
@@ -460,7 +452,7 @@ export default async function proxy(request: NextRequest) {
   }
 
   // Auth Guards — public routes
-  if (isPublicRoute) {
+  if (intlResponse && isPublicRoute) {
     if (user && (normalizedPath.startsWith('/auth/login') || normalizedPath.startsWith('/auth/sign-up'))) {
       const dashboardUrl = publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`)
       return NextResponse.redirect(dashboardUrl)
@@ -478,34 +470,17 @@ export default async function proxy(request: NextRequest) {
   }
 
   // Protected Routes
-  if (!user) {
+  if (!user || !supabase) {
     const redirectUrl = publicRedirectUrl(request, `/${locale}/auth/login`)
     // Keep the query string so purchase/enroll intent survives login
     // (e.g. /checkout?courseId=42). Login form validates via getSafeNextPath.
     redirectUrl.searchParams.set('redirectTo', normalizedPath + request.nextUrl.search)
-    return NextResponse.redirect(redirectUrl)
-  }
-
-  // Supabase client for DB queries (tenant_users check) — no auth API calls
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY!,
-    {
-      cookies: {
-        getAll() { return request.cookies.getAll() },
-        setAll(cookiesToSet) {
-          const cookieDomain = cookieDomainForHost(host)
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, {
-              ...options,
-              ...(cookieDomain ? { domain: cookieDomain } : {}),
-            })
-          )
-        },
-      },
+    const loginResponse = NextResponse.redirect(redirectUrl)
+    for (const cookie of supabaseResponse.headers.getSetCookie()) {
+      loginResponse.headers.append('set-cookie', cookie)
     }
-  )
+    return loginResponse
+  }
 
   // Check if user is a member of the current tenant and get their tenant role
   if (!normalizedPath.startsWith('/join-school')) {
@@ -593,7 +568,7 @@ export default async function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl)
     }
     // Allow super admin through — bypass tenant membership checks
-    const finalPlatformResponse = intlResponse
+    const finalPlatformResponse = intlResponse ?? intlMiddleware(request)
     for (const cookie of supabaseResponse.headers.getSetCookie()) {
       finalPlatformResponse.headers.append('set-cookie', cookie)
     }
@@ -618,15 +593,13 @@ export default async function proxy(request: NextRequest) {
   // Allow access — copy ALL Set-Cookie headers (not just the first one)
   // so refreshed JWT tokens from tenant sync are fully propagated.
   // The HTS dashboard and its actions can reuse the active membership already
-  // checked above. Rebuild next-intl's request-header snapshot after validation.
-  let finalResponse = intlResponse
-  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && tenantId === DEFAULT_TENANT_ID
-    && (normalizedPath === '/dashboard' || normalizedPath.startsWith('/dashboard/'))) {
+  // checked above. next-intl captures it when it creates the response.
+  if (htsDashboard) {
     request.headers.set('x-hts-active-member-role', userRole)
-    finalResponse = intlMiddleware(request)
-    finalResponse.headers.set('x-tenant-id', tenantId)
-    finalResponse.headers.set('x-user-id', user.id)
   }
+  const finalResponse = intlResponse ?? intlMiddleware(request)
+  finalResponse.headers.set('x-tenant-id', tenantId)
+  finalResponse.headers.set('x-user-id', user.id)
   for (const cookie of supabaseResponse.headers.getSetCookie()) {
     finalResponse.headers.append('set-cookie', cookie)
   }

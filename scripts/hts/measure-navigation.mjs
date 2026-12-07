@@ -10,6 +10,7 @@ const serviceKey = process.env.HTS_MEASURE_SERVICE_KEY
 const accessToken = process.env.HTS_MEASURE_ACCESS_TOKEN
 const fixtureIds = []
 const loadTargets = []
+let failed = false
 const versions = process.env.HTS_MEASURE_VERSIONS?.split(',').filter(Boolean) ?? ['']
 const viewports = process.env.HTS_MEASURE_VIEWPORTS?.split(',') ?? ['desktop', 'mobile']
 const worker = 'hts-academy-preview'
@@ -66,6 +67,7 @@ async function measure(page, label, action, ready) {
     })
     const { timeOrigin, ...timing } = browser
     const result = { label, readyMs, replacedDocument: before !== timeOrigin, requests: requests.length, documents: requests.filter(type => type === 'document').length, httpErrors, pageErrors, ...timing }
+    if (httpErrors.length || pageErrors.length) failed = true
     console.log(JSON.stringify(result))
     return result
   } finally {
@@ -163,6 +165,7 @@ try {
           if (!denied) throw new Error('Expected the unpublished course to be hidden')
         }
       } catch (error) {
+        failed = true
         const current = new URL(page.url())
         console.log(JSON.stringify({ label: prefix, incomplete: true, stage, path: current.hostname === base.hostname ? current.pathname : 'Cloudflare Access or external authentication', reason: error.name, authStatuses }))
       } finally {
@@ -172,7 +175,10 @@ try {
   }
   for (const version of versions) {
     const targets = loadTargets.filter(target => target.version === version)
-    if (!targets.length) continue
+    if (!targets.length) {
+      if (process.env.HTS_MEASURE_LOAD === '1') failed = true
+      continue
+    }
     // One bounded, read-only navigation per virtual user. Abort instead of
     // raising concurrency if the previous stage already saturated the Worker.
     const sizes = process.env.HTS_MEASURE_ALLOW_50 === '1' ? [1, 5, 10, 25, 50] : [1, 5, 10, 25]
@@ -180,24 +186,35 @@ try {
       const results = await Promise.all(Array.from({ length: size }, async (_, index) => {
         const { role, versionHeaders, cookie } = targets[index % targets.length]
         const start = performance.now()
+        let status = 0
+        let ray = null
         try {
           const response = await fetch(new URL('/es/dashboard/' + role, base), {
             headers: { ...versionHeaders, cookie },
             redirect: 'manual',
             signal: AbortSignal.timeout(12000),
           })
+          status = response.status
+          ray = response.headers.get('cf-ray')
           const html = await response.text()
-          return { status: response.status, ready: html.includes('data-testid="' + role + '-dashboard"'), resourceError: response.status >= 500 && html.includes('1102'), ms: Math.round(performance.now() - start) }
-        } catch {
-          return { status: 0, ready: false, ms: Math.round(performance.now() - start) }
+          const panel = html.includes('data-testid="' + role + '-dashboard"')
+          const documentEnd = html.includes('</html>')
+          return { role, status, ready: panel && documentEnd, panel, documentEnd, ray,
+            resourceError: status >= 500 && html.includes('1102'), ms: Math.round(performance.now() - start) }
+        } catch (error) {
+          return { role, status, ready: false, ray, transport: error.cause?.code ?? error.name, ms: Math.round(performance.now() - start) }
         }
       }))
       const times = results.map(result => result.ms).sort((a, b) => a - b)
       const p95Ms = times[Math.ceil(size * 0.95) - 1]
-      const failed = results.filter(result => result.status !== 200 || !result.ready).length
-      console.log(JSON.stringify({ test: 'authenticated-render-load', version, virtualUsers: size, distinctAccounts: targets.length, p95Ms, failed, errors1102: results.filter(result => result.resourceError).length,
+      const failures = results.filter(result => result.status !== 200 || !result.ready)
+      console.log(JSON.stringify({ test: 'authenticated-render-load', version, virtualUsers: size, distinctAccounts: targets.length, p95Ms, failed: failures.length,
+        incomplete200: failures.filter(result => result.status === 200).length, failures, errors1102: results.filter(result => result.resourceError).length,
         statuses: Object.fromEntries(Object.entries(Object.groupBy(results, item => item.status)).map(([status, rows]) => [status, rows.length])) }))
-      if (failed || p95Ms > 5000) break
+      if (failures.length || p95Ms > 5000) {
+        failed = true
+        break
+      }
       await new Promise(resolve => setTimeout(resolve, 1500))
     }
   }
@@ -205,6 +222,10 @@ try {
   await browser.close()
   for (const id of fixtureIds.reverse()) {
     const { error } = await db.auth.admin.deleteUser(id)
-    if (error) console.log(JSON.stringify({ cleanupFailed: true, fixtureId: id, code: error.code }))
+    if (error) {
+      failed = true
+      console.log(JSON.stringify({ cleanupFailed: true, fixtureId: id, code: error.code }))
+    }
   }
+  if (failed) process.exitCode = 1
 }

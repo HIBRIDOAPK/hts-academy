@@ -1,4 +1,4 @@
-import app from './index.js'
+import { anonymousLoginAsset } from './anonymous-login-asset.mjs'
 
 const host = 'hts-academy-preview.megamarket-offcial.workers.dev'
 const worker = 'hts-academy-preview'
@@ -6,14 +6,29 @@ const internalHeader = 'x-hts-retained-asset'
 const immutablePath = /^\/_next\/static\/(?:chunks|css|media|[\w-]{8,})\/[\w.-]+\.(?:js|css|woff2?|ttf|otf|webp|avif|png|svg|jpe?g|gif|ico)$/
 
 export default {
-  ...app,
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    const loginAsset = url.hostname === host ? anonymousLoginAsset(request, url) : null
+    if (loginAsset) {
+      const response = await env.ASSETS.fetch(new Request(new URL(loginAsset, url), {
+        method: request.method,
+      }))
+      if (response.ok) {
+        const headers = new Headers(response.headers)
+        headers.set('Cache-Control', 'private, no-store')
+        headers.set('X-HTS-Login-Asset', '1')
+        return new Response(response.body, { headers })
+      }
+      await response.body?.cancel()
+    }
     const isMissingAsset = url.hostname === host
       && (request.method === 'GET' || request.method === 'HEAD')
       && immutablePath.test(url.pathname)
 
-    if (!isMissingAsset) return app.fetch(request, env, ctx)
+    if (!isMissingAsset) {
+      const { default: app } = await import('./index.js')
+      return app.fetch(request, env, ctx)
+    }
 
     // Matching current assets are served before this handler. Send missing
     // versioned paths to the retained build without forwarding user headers.
