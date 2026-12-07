@@ -161,6 +161,7 @@ export default async function StudentDashboard() {
         {/* Welcome + Continue CTA */}
         <div data-tour="student-welcome">
         <WelcomeHero
+          prefetch={preview ? false : undefined}
           userName={user?.user_metadata?.full_name || user.email?.split('@')[0] || 'Student'}
           coursesInProgress={coursesInProgress.length}
           lessonsCompleted={totalLessonsCompleted}
@@ -238,7 +239,7 @@ export default async function StudentDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">
                     {t('activeSubscriptionDesc')}
                   </p>
-                  <Link href="/dashboard/student/browse">
+                  <Link href="/dashboard/student/browse" prefetch={preview ? false : undefined}>
                     <Button>{t('browseAndEnroll')}</Button>
                   </Link>
                 </div>
@@ -251,7 +252,7 @@ export default async function StudentDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">
                     {t('startJourneyDesc')}
                   </p>
-                  <Link href="/pricing">
+                  <Link href="/pricing" prefetch={preview ? false : undefined}>
                     <Button>{tCommon('browseCourses')}</Button>
                   </Link>
                 </div>

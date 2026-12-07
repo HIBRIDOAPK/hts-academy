@@ -8,7 +8,11 @@ const immutablePath = /^\/_next\/static\/(?:chunks|css|media|[\w-]{8,})\/[\w.-]+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
-    const loginAsset = url.hostname === host ? anonymousLoginAsset(request, url) : null
+    // Access authenticates isolated Version URLs before this handler. Its
+    // cookie alone does not represent an HTS application session.
+    const protectedVersionHost = /^[a-f0-9]{8}-hts-academy-preview\.megamarket-offcial\.workers\.dev$/.test(url.hostname)
+    const loginAsset = url.hostname === host || protectedVersionHost
+      ? anonymousLoginAsset(request, url, protectedVersionHost) : null
     if (loginAsset) {
       const response = await env.ASSETS.fetch(new Request(new URL(loginAsset, url), {
         method: request.method,

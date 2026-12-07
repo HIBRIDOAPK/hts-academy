@@ -7,6 +7,7 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 
 interface WelcomeHeroProps {
+  prefetch?: boolean
   userName: string
   coursesInProgress: number
   lessonsCompleted: number
@@ -16,7 +17,7 @@ interface WelcomeHeroProps {
   } | null
 }
 
-export function WelcomeHero({ userName, coursesInProgress, lessonsCompleted, nextCourse }: WelcomeHeroProps) {
+export function WelcomeHero({ userName, coursesInProgress, lessonsCompleted, nextCourse, prefetch }: WelcomeHeroProps) {
   const t = useTranslations('welcomeHero')
 
   return (
@@ -37,14 +38,14 @@ export function WelcomeHero({ userName, coursesInProgress, lessonsCompleted, nex
 
       <div className="flex flex-wrap gap-2 shrink-0">
         {nextCourse ? (
-          <Link href={`/dashboard/student/courses/${withSlug(nextCourse.course_id, nextCourse.title)}`}>
+          <Link href={`/dashboard/student/courses/${withSlug(nextCourse.course_id, nextCourse.title)}`} prefetch={prefetch}>
             <Button className="gap-2 h-9 px-4 font-semibold">
               <IconPlayerPlay size={15} />
               {t('continueLearning')}
             </Button>
           </Link>
         ) : (
-          <Link href="/dashboard/student/browse">
+          <Link href="/dashboard/student/browse" prefetch={prefetch}>
             <Button variant="outline" className="gap-2 h-9 px-4 font-semibold">
               {t('browseCourses')}
               <IconArrowRight size={15} />

@@ -20,4 +20,15 @@ describe('HTS public login assets', () => {
     'leaves %s requests to the existing app',
     header => expect(select('/es/auth/login', { headers: { [header]: 'value' } })).toBeNull(),
   )
+
+  it('treats Access-only cookies on an isolated version as separate from HTS sessions', () => {
+    const url = new URL('https://1234abcd-hts-academy-preview.megamarket-offcial.workers.dev/es/auth/login')
+    const headers = { cookie: 'CF_Authorization=opaque', 'cf-access-jwt-assertion': 'opaque' }
+    expect(anonymousLoginAsset(new Request(url, { headers }), url, true)).toBe('/_hts-public/login-es.html')
+    expect(anonymousLoginAsset(new Request(url, { headers }), url)).toBeNull()
+    expect(anonymousLoginAsset(new Request(url, { headers: { ...headers, rsc: '1' } }), url, true)).toBeNull()
+    expect(anonymousLoginAsset(new Request(url, {
+      headers: { ...headers, cookie: headers.cookie + '; sb-project-auth-token=opaque' },
+    }), url, true)).toBeNull()
+  })
 })

@@ -32,10 +32,11 @@ import { toAuthFailureCode } from '@/lib/analytics/auth-failure-codes'
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
   tenantId?: string
+  privateTenantId?: string
   allowSignup?: boolean
 }
 
-export function LoginForm({ className, tenantId, allowSignup = true, ...props }: LoginFormProps) {
+export function LoginForm({ className, tenantId, privateTenantId, allowSignup = true, ...props }: LoginFormProps) {
   const t = useTranslations('auth.login')
   const locale = useLocale()
   const [email, setEmail] = useState('')
@@ -82,7 +83,21 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
 
       const claims = session?.access_token ? jwtClaims(session.access_token) : null
       const hintedRole = allowSignup ? claims?.user_role : claims?.tenant_role ?? claims?.user_role
-      const userRole = hintedRole === 'teacher' || hintedRole === 'admin' ? hintedRole : 'student'
+      let privateRole = privateTenantId ? claims?.tenant_role : null
+      if (privateTenantId && !nextPath && session?.user.id
+        && privateRole !== 'student' && privateRole !== 'teacher' && privateRole !== 'admin') {
+        // The signed-in browser may read its own membership under RLS. The
+        // dashboard still validates the session, active membership and role.
+        const { data: membership } = await supabase.from('tenant_users')
+          .select('role')
+          .eq('user_id', session.user.id)
+          .eq('tenant_id', privateTenantId)
+          .eq('status', 'active')
+          .maybeSingle()
+        privateRole = membership?.role
+      }
+      const role = privateRole ?? hintedRole
+      const userRole = role === 'teacher' || role === 'admin' ? role : 'student'
 
       // The session is already in hand here, so this is the cheapest place in
       // the app to bind the anonymous visitor to a profile. Name/email follow a
@@ -100,11 +115,11 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
       // relative paths only, so the param can't redirect off-site.
       if (nextPath) {
         router.push(nextPath)
-      } else if (!allowSignup && claims?.tenant_role !== 'student' && claims?.tenant_role !== 'teacher'
-        && claims?.tenant_role !== 'admin') {
-        // Resolve sessions without a tenant role through the verified server
-        // membership, including any redirect to the protected admin URL.
+      } else if (privateTenantId && privateRole !== 'student' && privateRole !== 'teacher' && privateRole !== 'admin') {
         window.location.assign(`/${locale}/dashboard`)
+      } else if (privateTenantId && userRole === 'admin') {
+        // Cloudflare Access handles the protected top-level navigation.
+        window.location.assign(`/${locale}/dashboard/admin`)
       } else {
         router.push(`/${locale}/dashboard/${userRole}`)
       }
@@ -178,6 +193,7 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
                   <Label htmlFor="password">{t('password')}</Label>
                   <Link
                     href={`/${locale}/auth/forgot-password`}
+                    prefetch={privateTenantId ? false : undefined}
                     data-testid="login-forgot-password-link"
                     className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
                   >
