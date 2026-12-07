@@ -446,6 +446,8 @@ export default async function proxy(request: NextRequest) {
   let userRole: 'student' | 'teacher' | 'admin' = 'student'
   const cookieAccessToken = user ? accessTokenFromCookies(request.cookies.getAll()) : null
   const cookieClaims = cookieAccessToken ? jwtClaims(cookieAccessToken) : null
+  const hasPrivatePreviewRole = cookieClaims?.tenant_role === 'student'
+    || cookieClaims?.tenant_role === 'teacher' || cookieClaims?.tenant_role === 'admin'
   if (cookieClaims) {
     const claimed = (cookieClaims.tenant_role ?? cookieClaims.user_role) as string | undefined
     if (claimed === 'student' || claimed === 'teacher' || claimed === 'admin') userRole = claimed
@@ -454,8 +456,13 @@ export default async function proxy(request: NextRequest) {
   // Auth Guards — public routes
   if (intlResponse && isPublicRoute) {
     if (user && (normalizedPath.startsWith('/auth/login') || normalizedPath.startsWith('/auth/sign-up'))) {
-      const dashboardUrl = publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`)
-      return NextResponse.redirect(dashboardUrl)
+      const destination = process.env.HTS_PRIVATE_PREVIEW === 'true' && !hasPrivatePreviewRole
+        ? `/${locale}/dashboard` : `/${locale}/dashboard/${userRole}`
+      const dashboardResponse = NextResponse.redirect(publicRedirectUrl(request, destination))
+      for (const cookie of supabaseResponse.headers.getSetCookie()) {
+        dashboardResponse.headers.append('set-cookie', cookie)
+      }
+      return dashboardResponse
     }
 
     // Copy ALL Set-Cookie headers from supabaseResponse to intlResponse.
@@ -537,8 +544,16 @@ export default async function proxy(request: NextRequest) {
     // every RLS read on the second school's subdomain and saw nothing.
     try {
       const jwtTenantId = (cookieClaims?.tenant_id as string | undefined) ?? null
+      const tokenMetadata = cookieClaims?.app_metadata as { tenant_id?: string } | undefined
+      // HTS Auth can issue tokens without custom claims even after a refresh.
+      // If Auth and this token already agree on the stored tenant, writing the
+      // same metadata cannot repair those claims. RLS still reads tenant_id
+      // from the root of the signed JWT and fails closed when it is absent.
+      const syncedWithoutCustomClaims = htsDashboard && jwtTenantId === null
+        && cookieClaims?.user_role == null && cookieClaims?.tenant_role == null
+        && user.app_metadata.tenant_id === tenantId && tokenMetadata?.tenant_id === tenantId
 
-      if (jwtTenantId !== tenantId) {
+      if (jwtTenantId !== tenantId && !syncedWithoutCustomClaims) {
         // Step 1: Update app_metadata so the hook includes the right tenant_id
         await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${user.id}`, {
           method: 'PUT',
@@ -587,7 +602,11 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
   }
   if (normalizedPath === '/dashboard') {
-    return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    const dashboardResponse = NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    for (const cookie of supabaseResponse.headers.getSetCookie()) {
+      dashboardResponse.headers.append('set-cookie', cookie)
+    }
+    return dashboardResponse
   }
 
   // Allow access — copy ALL Set-Cookie headers (not just the first one)

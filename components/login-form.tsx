@@ -100,6 +100,11 @@ export function LoginForm({ className, tenantId, allowSignup = true, ...props }:
       // relative paths only, so the param can't redirect off-site.
       if (nextPath) {
         router.push(nextPath)
+      } else if (!allowSignup && claims?.tenant_role !== 'student' && claims?.tenant_role !== 'teacher'
+        && claims?.tenant_role !== 'admin') {
+        // Resolve sessions without a tenant role through the verified server
+        // membership, including any redirect to the protected admin URL.
+        window.location.assign(`/${locale}/dashboard`)
       } else {
         router.push(`/${locale}/dashboard/${userRole}`)
       }
