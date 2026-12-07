@@ -265,8 +265,12 @@ export default async function proxy(request: NextRequest) {
 
   // --- Tenant Resolution (runs for ALL routes including /api) ---
   const host = requestAuthority(request)
-  const customDomain = getCustomDomainFromHost(host)
-  const tenantSlug = (customDomain ? null : getTenantSlugFromHost(host))
+  // Cloudflare's protected Version URLs are alternate hosts for this Worker.
+  // Read the actual request URL and keep the usual auth and membership checks.
+  const htsVersionHost = process.env.HTS_PRIVATE_PREVIEW === 'true'
+    && /^[a-f0-9]{8}-hts-academy-preview\.megamarket-offcial\.workers\.dev$/.test(request.nextUrl.hostname)
+  const customDomain = htsVersionHost ? null : getCustomDomainFromHost(host)
+  const tenantSlug = (customDomain || htsVersionHost ? null : getTenantSlugFromHost(host))
     // Dev override only — a caller-supplied header must never steer tenant
     // resolution once this is a real deployment (e.g. the platform's own
     // apex domain in production, where getTenantSlugFromHost returns null).

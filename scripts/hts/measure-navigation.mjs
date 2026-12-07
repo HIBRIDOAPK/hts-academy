@@ -14,13 +14,16 @@ let failed = false
 const versions = process.env.HTS_MEASURE_VERSIONS?.split(',').filter(Boolean) ?? ['']
 const viewports = process.env.HTS_MEASURE_VIEWPORTS?.split(',') ?? ['desktop', 'mobile']
 const worker = 'hts-academy-preview'
+const productionHost = 'hts-academy-preview.megamarket-offcial.workers.dev'
+const isVersionHost = /^[a-z0-9-]+-hts-academy-preview\.megamarket-offcial\.workers\.dev$/.test(base.hostname)
 const checked = ({ data, error }, label) => {
   if (error) throw new Error(label + ': ' + error.code)
   return data
 }
-if (!serviceKey || !(base.hostname === 'hts-academy-preview.megamarket-offcial.workers.dev' || base.hostname.endsWith('-hts-academy-preview.megamarket-offcial.workers.dev') || base.hostname === '127.0.0.1')) {
+if (!serviceKey || !(base.hostname === productionHost || isVersionHost || base.hostname === '127.0.0.1')) {
   throw new Error('Requires the authorized HTS project and its private preview')
 }
+if (isVersionHost && (base.protocol !== 'https:' || !accessToken)) throw new Error('A protected version URL requires a scoped Access session')
 if (versions.some(id => id && !/^[0-9a-f-]{36}$/i.test(id))) throw new Error('Invalid Worker version ID')
 if (viewports.some(viewport => !['desktop', 'mobile'].includes(viewport))) throw new Error('Invalid test viewport')
 const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -88,7 +91,7 @@ try {
     const scenarios = versions.flatMap(version => viewports.map(viewport => ({ version, mobile: viewport === 'mobile' })))
     for (const { version, mobile } of scenarios) {
       const context = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
-      if (role === 'admin' && accessToken && base.hostname === 'hts-academy-preview.megamarket-offcial.workers.dev') {
+      if (accessToken && (isVersionHost || (role === 'admin' && base.hostname === productionHost))) {
         await context.addCookies([{ name: 'CF_Authorization', value: accessToken, url: base.origin, httpOnly: true, secure: true, sameSite: 'Lax' }])
       }
       const versionHeaders = version ? { 'Cloudflare-Workers-Version-Overrides': worker + '="' + version + '"' } : {}
@@ -121,7 +124,9 @@ try {
         await measure(page, prefix + '/first-dashboard', () => page.getByTestId('login-submit').click(), () => page.getByTestId(role + '-dashboard').waitFor())
         if (!mobile && role !== 'admin' && process.env.HTS_MEASURE_LOAD === '1') {
           const cookies = await context.cookies(base.href)
-          loadTargets.push({ role, version, versionHeaders, cookie: cookies.filter(cookie => cookie.name.startsWith('sb-')).map(cookie => cookie.name + '=' + cookie.value).join('; ') })
+          loadTargets.push({ role, version, versionHeaders, cookie: cookies
+            .filter(cookie => cookie.name.startsWith('sb-') || (isVersionHost && cookie.name === 'CF_Authorization'))
+            .map(cookie => cookie.name + '=' + cookie.value).join('; ') })
         }
         stage = 'course-list'
         const mobileSidebar = page.locator('[data-sidebar="sidebar"][data-mobile="true"]')
