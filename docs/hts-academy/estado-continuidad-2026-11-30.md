@@ -78,3 +78,7 @@ Esta sección actualiza el estado anterior de V11; se conserva el historial como
 - Aceptación operativa pendiente: sesiones independientes docente/estudiante, recorrido integral de activación y matrícula con curso de prueba controlado, pagos ficticios y certificados QR, mediciones de navegación y concurrencia, análisis de alcanzabilidad de vulnerabilidades altas. No hay evidencia suficiente de estabilidad bajo carga.
 - Veredicto: V12 desplegada y comprobaciones parciales favorables; NO APTA todavía para piloto privado real. Mantener cursos en borrador, registro público cerrado y no activar cobros ni publicar contenidos. No se realizaron cambios de configuración, datos ni contratación en esta revisión.
 
+## Actualización comercial del 7 de diciembre de 2026
+
+El Worker estable `54b280a8` conserva el 100 % del tráfico y V12 queda al 0 % para conservar sus recursos originales. Los 327 equipos y sus imágenes permanecen cargados en Supabase con los productos en borrador. La migración `20261207000100` elevó el historial a 310 entradas. La revisión `cd40e044` aprobó los cuatro trabajos de GitHub, pero sigue pendiente de aceptación en Cloudflare por fallos bajo concurrencia. [Informe de integración y aceptación](integracion-comercial-2026-12-07.md).
+
