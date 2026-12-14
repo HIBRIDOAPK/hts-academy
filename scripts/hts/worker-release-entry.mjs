@@ -1,3 +1,5 @@
+import { commercialDocument } from './commercial-document.mjs'
+import commercialConfig from './commercial-config.mjs'
 import { anonymousLoginAsset } from './anonymous-login-asset.mjs'
 
 const host = 'hts-academy-preview.megamarket-offcial.workers.dev'
@@ -24,6 +26,10 @@ export default {
         return new Response(response.body, { headers })
       }
       await response.body?.cancel()
+    }
+    if (url.hostname === host && url.pathname.startsWith('/es/catalogo')) {
+      const document = await commercialDocument(request, url, env, commercialConfig)
+      if (document) return document
     }
     const isMissingAsset = url.hostname === host
       && (request.method === 'GET' || request.method === 'HEAD')

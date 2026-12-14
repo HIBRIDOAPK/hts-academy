@@ -1,6 +1,6 @@
 import { writeFile, mkdir, readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { Response as WorkerResponse, Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { loginShell, writeLoginEntry } from './light-login.mjs'
 
 const origin = 'https://hts-academy-preview.megamarket-offcial.workers.dev'
@@ -14,6 +14,7 @@ export async function captureAnonymousLogin(stage, manifest) {
     { path: join(bundle, 'index.js'), type: 'ESModule' },
     ...files.map(file => ({ path: join(file.parentPath, file.name), type: moduleTypes[extname(file.name)] })),
   ]
+  const endpoint = 'https://yaygrlfqfkjamlvbdhjq.supabase.co/rest/v1/hts_commercial_catalog?select=code&published=eq.true&limit=1'
   const runtime = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1',
     port: 0,
@@ -27,13 +28,20 @@ export async function captureAnonymousLogin(stage, manifest) {
       compatibilityFlags: manifest.compatibilityFlags,
       bindings: { HTS_PRIVATE_PREVIEW: 'true' },
       assets: { directory: join(stage, 'assets'), binding: 'ASSETS', htmlHandling: 'none', notFoundHandling: 'none', hasUserWorker: true },
-      outboundService() { throw new Error('The anonymous login snapshot cannot fetch external data') },
+      outboundService(request) {
+        const url = new URL(request.url)
+        if (request.method === 'GET' && url.origin + url.pathname === endpoint.split('?')[0] &&
+          url.searchParams.get('published') === 'eq.true') {
+          return new WorkerResponse('[]', { headers: { 'Content-Type': 'application/json', 'Content-Range': '*/0' } })
+        }
+        throw new Error('The anonymous snapshot cannot fetch external data')
+      },
     }],
   }))
   try {
     await runtime.ready
     const snapshots = []
-    const entry = await writeLoginEntry(stage)
+    const { entry, publishable } = await writeLoginEntry(stage)
     for (const locale of ['es', 'en']) {
       const response = await runtime.dispatchFetch(origin + '/' + locale + '/auth/login', {
         headers: { Accept: 'text/html', 'Accept-Language': locale },
@@ -50,6 +58,27 @@ export async function captureAnonymousLogin(stage, manifest) {
     const directory = join(stage, 'assets', '_hts-public')
     await mkdir(directory)
     await Promise.all(snapshots.map(({ locale, html }) => writeFile(join(directory, 'login-' + locale + '.html'), html)))
+    const headers = {}
+    for (const [page, path, marker] of [
+      ['contacto', '/contacto', 'Contacto y cotizaciones'],
+      ['servicios', '/servicios', 'Selección de equipos'],
+      ['catalogo', '', 'Todavía no hay equipos publicados.'],
+    ]) {
+      const response = await runtime.dispatchFetch(origin + '/es/catalogo' + path, {
+        headers: { Accept: 'text/html', 'Accept-Language': 'es' }, redirect: 'manual',
+      })
+      const html = await response.text()
+      if (response.status !== 200 || response.headers.has('set-cookie') ||
+        !html.includes(marker) || !html.includes('</html>') || !html.includes('/_next/static/') ||
+        html.includes('digest":') || /<article\b|sb_secret_|service_role|nonce=/i.test(html)) {
+        throw Error('Invalid anonymous snapshot for ' + page + ' (' + response.status + ')')
+      }
+      headers[page] = Object.fromEntries([...response.headers].filter(([name]) =>
+        /^(content-security-policy|x-frame-options|x-content-type-options|referrer-policy|permissions-policy|strict-transport-security)$/i.test(name)))
+      await writeFile(join(directory, page + '-es.html'), html)
+    }
+    const config = { endpoint, publishable, headers }
+    await writeFile(join(bundle, 'commercial-config.mjs'), 'export default ' + JSON.stringify(config) + '\n')
   } finally {
     await runtime.dispose()
   }

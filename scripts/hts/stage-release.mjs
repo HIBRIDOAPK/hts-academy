@@ -27,6 +27,7 @@ await mkdir(stage)
 await Promise.all(['bundle', 'assets'].map(directory => cp(join(output, directory), join(stage, directory), { recursive: true })))
 await cp(new URL('./worker-release-entry.mjs', import.meta.url), join(stage, 'bundle', 'hts-release.js'))
 await cp(new URL('./anonymous-login-asset.mjs', import.meta.url), join(stage, 'bundle', 'anonymous-login-asset.mjs'))
+await cp(new URL('./commercial-document.mjs', import.meta.url), join(stage, 'bundle', 'commercial-document.mjs'))
 await captureAnonymousLogin(stage, manifest)
 
 const config = {

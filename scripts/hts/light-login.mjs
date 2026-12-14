@@ -32,7 +32,7 @@ export async function writeLoginEntry(stage) {
   const js=result.outputFiles[0].contents
   const filename='hts-login-'+createHash('sha256').update(js).digest('hex').slice(0,18)+'.js'
   await writeFile(join(dir,filename),js)
-  return '/_next/static/chunks/'+filename
+  return { entry: '/_next/static/chunks/'+filename, publishable: [...keys][0] }
 }
 
 function* walk(node) {
