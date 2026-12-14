@@ -1,4 +1,4 @@
-import { catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
+import { productName, catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -25,7 +25,8 @@ export default async function CatalogProductPage({ params, searchParams }: {
   const product = await publishedProduct(parsed.data)
   if (!product) notFound()
   const query = catalogQuery(catalogSearch(await searchParams))
-  const back = '/' + locale + '/catalogo' + (query ? '?' + query : '') + '#' + product.code
+  const suffix = query ? '?' + query : ''
+  const back = '/' + locale + '/catalogo' + suffix + '#' + product.code
   const image = productImage(product.image_path)
   const site = { indoor: 'Interior', outdoor: 'Exterior', both: 'Interior y exterior' }
   const specs = [
@@ -36,7 +37,7 @@ export default async function CatalogProductPage({ params, searchParams }: {
     ['Características', product.features.join(', ')],
   ]
   const related=await relatedItems(product)
-  const name=product.subcategory||product.category
+  const name=productName(product)
   return <main className={styles.content} data-testid="hts-commercial-product">
     <Link prefetch={false} className={styles.textLink} href={back}>← Volver al catálogo</Link>
     <div className={styles.detail}>

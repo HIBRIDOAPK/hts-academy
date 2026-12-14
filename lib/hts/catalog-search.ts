@@ -67,6 +67,17 @@ export function indexProduct(product: CatalogProduct) {
   return {code,brand,model,category,subcategory,price_usd,price_pen,image_path,technology,site,text,
     resolutions,tags:[...tags],type:subcategory,channel,capacity,needs,camera,modelKey:normalize(model).replaceAll(' ','')}
 }
+export function productName(p:Pick<CatalogProduct,'category'|'subcategory'|'site'>) {
+ const type=p.subcategory||p.category
+ if(normalize(p.category)==='camaras'&&!/accesorio|modulo/.test(normalize(type))){
+   if(p.site==='outdoor')return 'Cámara para exteriores'
+   if(p.site==='indoor')return 'Cámara para interiores'
+   if(p.site==='both')return 'Cámara para interior y exterior'
+ }
+ if(/^DVR\b|^NVR\b/.test(type))return 'Grabador '+type.split(' ')[0]
+ return type
+}
+
 export type IndexedProduct=ReturnType<typeof indexProduct>
 
 export function filterCatalog(index: IndexedProduct[], filters: CatalogFilters) {

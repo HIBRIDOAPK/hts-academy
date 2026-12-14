@@ -85,7 +85,7 @@
 .explore select,.search input,.catalog :global(.hts-quote) input{padding:.62rem;border:1px solid #a9bac7;border-radius:.4rem;min-height:44px;max-width:100%;color:var(--navy);background:white}
 .explore label{display:block;margin-top:.8rem}
 .explore button,.chips :is(button,a),.search button,.cardTools button,.cardTools a{padding:.5rem .85rem;background:white;color:var(--navy);border:1px solid #bbcbd6;border-radius:.5rem;font-size:.86rem;font-weight:600;overflow-wrap:anywhere}
-.explore button{text-transform:capitalize}
+
 .catalog button[aria-pressed=true],.catalog button:hover:not(:disabled),.cardTools a{background:var(--navy);color:white;box-shadow:inset 0 -3px var(--gold)}
 .catalog button:disabled{cursor:not-allowed;opacity:.6}
 .catalog .search input{flex:1;min-width:7rem;width:100%;font-size:1rem}

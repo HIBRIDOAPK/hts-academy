@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {CompareButton,CompareLink} from '@/components/hts/commercial-controls'
 import {catalogPageSize,priceText,productImage} from '@/lib/hts/commercial-catalog'
-import {catalogFacets,catalogQuery,catalogSearch,filterCatalog,type CatalogFilters,type IndexedProduct} from '@/lib/hts/catalog-search'
+import {productName,catalogFacets,catalogQuery,catalogSearch,filterCatalog,type CatalogFilters,type IndexedProduct} from '@/lib/hts/catalog-search'
 import styles from './catalog.module.css'
 
 const empty=catalogSearch({})
@@ -78,7 +78,7 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
   </div>}
   {!!index.length&&<section className={styles.explore}>
    <h2>Por tipo de equipo</h2><div>{all.categories.map(category=>
-     <button key={category} aria-pressed={filters.category===category} onClick={()=>{apply({...empty,category:filters.category===category?'':category});show(false)}}>{category.toLocaleLowerCase('es')}</button>)}</div>
+     <button key={category} aria-pressed={filters.category===category} onClick={()=>{apply({...empty,category:filters.category===category?'':category});show(false)}}>{category[0]+category.slice(1).toLocaleLowerCase('es').replace(/ups$/,'UPS')}</button>)}</div>
    {filters.category&&<label>Subcategoría <select value={filters.type} onChange={e=>apply({type:e.target.value})}><option value="">Todas</option>{choices.find(c=>c.key==='type')?.values.map(t=><option key={t}>{t}</option>)}</select></label>}
    {!!all.needs.length&&<><h2>Por necesidad</h2><div>{all.needs.filter(need=>!filters.category||index.some(p=>p.category===filters.category&&p.needs.includes(need))).map(need=>
     <button key={need} aria-pressed={filters.need===need} onClick={()=>{apply({...empty,category:filters.category,need:filters.need===need?'':need});show(false)}}>{need}</button>)}</div></>}
@@ -97,7 +97,7 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
   <div id="resultados" className={styles.toolbar}><p role="status">{count} {count===1?'equipo':'equipos'} · Precios con IGV</p><CompareLink locale={locale} query={query} className={styles.textLink}/></div>
   <div className={styles.grid}>{products.map(p=>{
     const url=root+'/'+p.code+suffix
-    const name=p.subcategory||p.category
+    const name=productName(p)
     return <article key={p.code} id={p.code} className={styles.card}>
      <Link prefetch={false} href={url} className={styles.cardLink}>
       <div className={styles.photo}>{p.image_path?<Image src={productImage(p.image_path)!} alt={name+' '+p.model} width={290} height={190} loading="lazy" unoptimized/>:<span>Imagen pendiente</span>}</div>

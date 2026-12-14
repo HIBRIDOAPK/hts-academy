@@ -1,6 +1,6 @@
 import {Quote} from '@/components/hts/commercial-controls'
 import Form from 'next/form'
-import { catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
+import { productName, catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
 import Image from 'next/image'
 import Link from 'next/link'
 import { type CatalogProduct, priceText, productCode, productImage } from '@/lib/hts/commercial-catalog'
@@ -44,7 +44,7 @@ export default async function ComparePage({ params, searchParams }: {
       <button className={styles.button}>Comparar</button>
     </Form></details>
     {!products.length&&<p>Selecciona hasta tres equipos desde el catálogo para compararlos aquí.</p>}
-    {!!products.length&&<Quote locale={locale} items={products.map(p=>({name:p.subcategory||p.category,brand:p.brand,code:p.code,model:p.model}))}/>}
+    {!!products.length&&<Quote locale={locale} items={products.map(p=>({name:productName(p),brand:p.brand,code:p.code,model:p.model}))}/>}
     {(products.length < codes.length || raw.some(value => value.trim() && !productCode.safeParse(value).success)) && <p className={styles.compareTitle} role="status">Hay códigos que no corresponden a equipos publicados.</p>}
     {products.length > 0 && <div className={styles.table} tabIndex={0} role="region" aria-label="Comparación de equipos">
       <table>
