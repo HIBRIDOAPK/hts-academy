@@ -514,22 +514,24 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
       await page.goto(`${BASE}/${LOCALE}/dashboard/student/courses/${courseId}/exams/${examId}`, {
         waitUntil: 'domcontentloaded',
       })
-      const submit = page.getByTestId('exam-finish-submit')
-      const next = page.getByRole('button', { name: /next question/i })
+      const submit = page.getByTestId('exam-finish-submit').filter({ visible: true })
+      const next = page.getByRole('button', { name: /next question/i }).filter({ visible: true })
 
       for (let i = 0; i < Object.keys(correctAnswers).length; i++) {
-        await expect(page.locator('[role="radiogroup"]').first()).toBeVisible({ timeout: 30_000 })
+        const group = page.locator('[role="radiogroup"]:visible')
+        await expect(group).toHaveCount(1, { timeout: 30_000 })
         // true/false renders labels `for="true"|"false"`; multiple choice `for="option-<id>"`.
-        const tfLabel = page.locator('label[for="true"]')
-        const question = page.locator('h2').first()
+        const tfLabel = group.locator('label[for="true"]')
+        const question = page.locator('h2.font-black:visible')
+        await expect(question).toHaveCount(1, { timeout: 30_000 })
         const previousQuestion = await question.textContent()
         let answerLabel: ReturnType<Page['locator']>
         if (await tfLabel.count()) {
           const tfQuestionId = Number(Object.keys(correctAnswers).find((id) => /^(true|false)$/.test(correctAnswers[Number(id)])))
-          answerLabel = page.locator(`label[for="${correctAnswers[tfQuestionId]}"]`)
+          answerLabel = group.locator(`label[for="${correctAnswers[tfQuestionId]}"]`)
         } else {
           const mcQuestionId = Number(Object.keys(correctAnswers).find((id) => !/^(true|false)$/.test(correctAnswers[Number(id)])))
-          answerLabel = page.locator(`label[for="option-${correctAnswers[mcQuestionId]}"]`)
+          answerLabel = group.locator(`label[for="option-${correctAnswers[mcQuestionId]}"]`)
         }
         // Prove the controlled radio accepted the answer after hydration.
         await expect.poll(async () => {
@@ -544,12 +546,13 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
           break
         }
         // Never start the next iteration while React still displays the old question.
-        await domClick(page, next)
+        await expect(next).toHaveCount(1, { timeout: 30_000 })
+        await next.click()
         await expect(question).not.toHaveText(previousQuestion ?? '', { timeout: 30_000 })
       }
 
       await expect(submit).toBeVisible({ timeout: 30_000 })
-      await domClick(page, 'exam-finish-submit')
+      await submit.click()
       await page.waitForURL(/\/exams\/\d+\/result/, { timeout: 180_000 })
       await expect(page.locator('body')).toContainText('100%', { timeout: 60_000 })
     })

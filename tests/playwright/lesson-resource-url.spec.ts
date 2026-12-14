@@ -167,7 +167,9 @@ test.describe('GET /api/lessons/:lessonId/resources/:resourceId/url (#848)', () 
     await page.goto(`${TENANT_BASE}/en/dashboard/student/courses/2001/lessons/${CA_LESSON}`, {
       waitUntil: 'domcontentloaded',
     })
-    const row = page.locator('div.rounded-lg', { has: page.getByText('e2e-848.csv', { exact: true }) })
+    // Streaming can retain a hidden lesson tree. Never accept two visible rows.
+    const row = page.locator('div.rounded-lg', { has: page.getByText('e2e-848.csv', { exact: true }) }).filter({ visible: true })
+    await expect(row).toHaveCount(1, { timeout: 60_000 })
     await expect(row).toBeVisible({ timeout: 60_000 })
     // A CSV in a popup downloads instead of navigating, leaving nothing to
     // read the URL from — capture what the page hands to window.open.
