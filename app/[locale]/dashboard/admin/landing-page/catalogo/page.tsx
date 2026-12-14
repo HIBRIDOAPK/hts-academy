@@ -1,4 +1,4 @@
-import Form from 'next/form'
+import { SearchForm } from './search-form'
 import { catalogSearch, filterCatalog, indexProduct } from '@/lib/hts/catalog-search'
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows'
 import Link from 'next/link'
@@ -61,11 +61,7 @@ export default async function ManageCatalog({ params, searchParams }: {
     {message && <p role="status" className="rounded border p-3">{message}</p>}
     <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
       <section className="space-y-3">
-        <Form key={q} action={href} prefetch={false} className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 grow">Marca, modelo, categoría o característica<input className={fieldClass} name="q" defaultValue={q} maxLength={100} type="search" /></label>
-          <button className={buttonClass}>Buscar</button>
-          {q && <Link prefetch={false} href={href}>Limpiar</Link>}
-        </Form>
+        <SearchForm key={JSON.stringify([q, page, product?.code])} q={q} href={href} />
         <p role="status" className="text-sm">{list.count ?? 0} equipos{q && !list.count ? ' · Sin coincidencias' : ''}</p>
         <ul className="divide-y rounded-lg border">
           {(list.data ?? []).map(row => <li key={row.code}><Link prefetch={false} href={href + '?' + new URLSearchParams({ editar: row.code, q, page: String(page) })} className="block p-3 text-sm hover:underline">

@@ -433,7 +433,9 @@ test.describe('Loop 2 — public link → join → learn → verifiable certific
       await expect(page.locator('body')).toContainText('Introduction', { timeout: 30_000 })
       await completeCurrentLesson(page)
       // Completing a lesson with a successor auto-navigates to it.
-      await page.waitForURL(new RegExp(`/lessons/${lessonIds[1]}(?:[/?#]|$)`), { timeout: 30_000 })
+      const nextLesson = withSlug(lessonIds[1], `${FIXTURE_PREFIX} Lesson 2 — Conclusion`)
+      await page.waitForURL(url => url.pathname.endsWith(`/lessons/${nextLesson}`), { timeout: 30_000 })
+      await expect(page.locator('body')).toContainText('You made it. Mark this complete and take the exam.')
       await expect
         .poll(async () => {
           const { count } = await admin
