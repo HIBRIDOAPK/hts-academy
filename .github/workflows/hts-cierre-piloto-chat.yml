@@ -1,7 +1,7 @@
 name: HTS cierre piloto sin Stripe
 on:
   push:
-    branches: [hts-piloto-cierre-chat]
+    branches: [integration/hts-auth-20261214, hts-piloto-cierre-chat]
   workflow_dispatch:
 permissions:
   contents: read

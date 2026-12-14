@@ -1,7 +1,7 @@
 name: HTS validacion final roles y Worker
 on:
   push:
-    branches: [hts-validacion-final-chat, hts-alta-privada]
+    branches: [integration/hts-auth-20261214, hts-validacion-final-chat, hts-alta-privada]
   workflow_dispatch:
 permissions:
   contents: read
