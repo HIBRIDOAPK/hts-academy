@@ -1,11 +1,12 @@
 import { SearchForm } from './search-form'
 import { catalogSearch, filterCatalog, indexProduct } from '@/lib/hts/catalog-search'
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows'
+import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { importCatalogCsv, saveCatalogProduct } from '@/app/actions/admin/commercial-catalog'
 import { canManageCatalog } from '@/lib/hts/commercial-admin'
-import { catalogFields, catalogTable, productCode, type CatalogProduct } from '@/lib/hts/commercial-catalog'
+import { catalogBucket, catalogFields, catalogProduct, catalogTable, productCode, type CatalogProduct } from '@/lib/hts/commercial-catalog'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 type Row = CatalogProduct & { published: boolean }
@@ -50,6 +51,14 @@ export default async function ManageCatalog({ params, searchParams }: {
   ])
   if ((list.error && list.error.code !== 'PGRST103') || selected?.error) throw new Error('No fue posible cargar la administración del catálogo')
   const product = selected?.data ?? null
+  // Only the authorized editor sees this one image. No reusable storage URL.
+  let preview: string | null = null
+  if (product?.image_path && catalogProduct.shape.image_path.safeParse(product.image_path).success) {
+    const { data } = await db.storage.from(catalogBucket).download(product.image_path)
+    if (data?.type === 'image/webp' && data.size > 0 && data.size <= 262144) {
+      preview = 'data:image/webp;base64,' + Buffer.from(await data.arrayBuffer()).toString('base64')
+    }
+  }
   const message = typeof search.resultado === 'string' && Object.hasOwn(messages, search.resultado) ? messages[search.resultado] : null
   const pagination = (n: number) => href + '?' + new URLSearchParams({ q, page: String(n) })
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">

@@ -44,7 +44,7 @@ export async function saveCatalogProduct(form: FormData) {
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 24)
     imagePath = product.code.toLowerCase() + '-' + hash + '.webp'
     const result = await db.storage.from(catalogBucket).upload(imagePath, bytes, {
-      upsert: true, contentType: 'image/webp', cacheControl: '31536000',
+      upsert: true, contentType: 'image/webp', cacheControl: '0',
     })
     if (result.error) finish(form, 'guardar', product.code)
   }
