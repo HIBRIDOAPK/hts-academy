@@ -436,7 +436,7 @@ export default async function proxy(request: NextRequest) {
 
   // --- Auth session validation (1 auth API call via getUser()) ---
   // Only runs when auth cookies exist (skip for bots, crawlers, unauthenticated visitors)
-  const { response: supabaseResponse, user, supabase } = await updateSession(request)
+  const { response: supabaseResponse, user, supabase, activeMember } = await updateSession(request, htsDashboard ? tenantId : undefined)
 
   // Set user ID header so server components can read it without calling getUser() again
   if (user) {
@@ -495,7 +495,7 @@ export default async function proxy(request: NextRequest) {
 
   // Check if user is a member of the current tenant and get their tenant role
   if (!normalizedPath.startsWith('/join-school')) {
-    const { data: membership } = await supabase
+    const { data: membership } = activeMember ? { data: activeMember } : await supabase
       .from('tenant_users')
       .select('id, role')
       .eq('user_id', user.id)
@@ -595,15 +595,20 @@ export default async function proxy(request: NextRequest) {
     return finalPlatformResponse
   }
 
+  function roleRedirect() {
+    const response = NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    for (const cookie of supabaseResponse.headers.getSetCookie()) response.headers.append('set-cookie', cookie)
+    return response
+  }
   // Role Checks
   if (normalizedPath.startsWith('/dashboard/student') && userRole !== 'student') {
-    return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    return roleRedirect()
   }
   if (normalizedPath.startsWith('/dashboard/teacher') && userRole !== 'teacher' && userRole !== 'admin') {
-    return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    return roleRedirect()
   }
   if (normalizedPath.startsWith('/dashboard/admin') && userRole !== 'admin') {
-    return NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
+    return roleRedirect()
   }
   if (normalizedPath === '/dashboard') {
     const dashboardResponse = NextResponse.redirect(publicRedirectUrl(request, `/${locale}/dashboard/${userRole}`))
@@ -623,6 +628,7 @@ export default async function proxy(request: NextRequest) {
   const finalResponse = intlResponse ?? intlMiddleware(request)
   finalResponse.headers.set('x-tenant-id', tenantId)
   finalResponse.headers.set('x-user-id', user.id)
+  if (htsDashboard) finalResponse.headers.set('Cache-Control', 'private, no-store')
   for (const cookie of supabaseResponse.headers.getSetCookie()) {
     finalResponse.headers.append('set-cookie', cookie)
   }

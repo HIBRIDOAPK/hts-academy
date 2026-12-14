@@ -16,7 +16,9 @@ import { Label } from '@/components/ui/label'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
+import { rememberDevice } from '@/lib/hts/session-policy'
+import { htsLoginTarget } from '@/lib/hts/login-target'
+import { useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import {
   InputGroup,
@@ -45,6 +47,9 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
   const [isLoading, setIsLoading] = useState(false)
   const [isSocialLoading, setIsSocialLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [remember, setRemember] = useState(false)
+  const pending = useRef(false)
+  const spanish = locale === 'es'
   const router = useRouter()
   const analytics = useAnalytics()
   const searchParams = useSearchParams()
@@ -53,6 +58,8 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (pending.current || isSocialLoading) return
+    pending.current = true
     const supabase = createClient()
     setIsLoading(true)
     setError(null)
@@ -62,10 +69,13 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
       // expired cookies, the Supabase client's auto-refresh ticker may already be
       // retrying with the old refresh token. Signing out locally clears the cached
       // tokens and stops the loop, giving signInWithPassword a clean slate.
-      await supabase.auth.signOut({ scope: 'local' })
+      if (!privateTenantId || /(?:^|;\s*)sb-[^=]+-auth-token(?:\.\d+)?=/.test(document.cookie)) {
+        await supabase.auth.signOut({ scope: 'local' })
+      }
+      if (privateTenantId) rememberDevice(remember)
 
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       })
       if (error) throw error
@@ -84,7 +94,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
       const claims = session?.access_token ? jwtClaims(session.access_token) : null
       const hintedRole = allowSignup ? claims?.user_role : claims?.tenant_role ?? claims?.user_role
       let privateRole = privateTenantId ? claims?.tenant_role : null
-      if (privateTenantId && !nextPath && session?.user.id
+      if (privateTenantId && session?.user.id
         && privateRole !== 'student' && privateRole !== 'teacher' && privateRole !== 'admin') {
         // The signed-in browser may read its own membership under RLS. The
         // dashboard still validates the session, active membership and role.
@@ -113,18 +123,21 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
 
       // Return to where the user came from (e.g. the OAuth consent page) —
       // relative paths only, so the param can't redirect off-site.
-      if (nextPath) {
-        router.push(nextPath)
-      } else if (privateTenantId && privateRole !== 'student' && privateRole !== 'teacher' && privateRole !== 'admin') {
-        window.location.assign(`/${locale}/dashboard`)
-      } else if (privateTenantId && userRole === 'admin') {
-        // Cloudflare Access handles the protected top-level navigation.
-        window.location.assign(`/${locale}/dashboard/admin`)
+      if (privateTenantId) {
+        const target = htsLoginTarget(nextPath, privateRole, locale)
+        if (privateRole === 'admin' || target === '/' + locale + '/dashboard') {
+          window.location.assign(target)
+        } else {
+          router.replace(target)
+        }
       } else {
-        router.push(`/${locale}/dashboard/${userRole}`)
+        router.push(nextPath || `/${locale}/dashboard/${userRole}`)
       }
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t('common.error')
+      if (privateTenantId) rememberDevice(false)
+      const message = privateTenantId
+        ? (spanish ? 'No se pudo iniciar sesión. Revisa el correo y la contraseña e inténtalo de nuevo.' : 'Sign-in failed. Check your email and password and try again.')
+        : error instanceof Error ? error.message : t('common.error')
       setError(message)
       // The CODE, never `message`. GoTrue strings can interpolate the submitted
       // address, and the no-such-user/wrong-password split is account
@@ -133,7 +146,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
         method: 'password',
         failure_reason: toAuthFailureCode(error),
       })
-    } finally {
+      pending.current = false
       setIsLoading(false)
     }
   }
@@ -181,6 +194,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
                 <Input
                   id="email"
                   data-testid="login-email"
+                  autoComplete="username"
                   type="email"
                   placeholder="m@example.com"
                   required
@@ -203,6 +217,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
                 <InputGroup>
                   <InputGroupInput
                     id="password"
+                    autoComplete="current-password"
                     data-testid="login-password"
                     type={showPassword ? 'text' : 'password'}
                     required
@@ -213,14 +228,21 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
                     <InputGroupButton
                       size="icon-xs"
                       onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      type="button"
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? (spanish ? 'Ocultar contraseña' : 'Hide password') : (spanish ? 'Mostrar contraseña' : 'Show password')}
                     >
                       {showPassword ? <EyeOff /> : <Eye />}
                     </InputGroupButton>
                   </InputGroupAddon>
                 </InputGroup>
               </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
+              {privateTenantId && <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" data-testid="login-remember" className="mt-1" checked={remember}
+                  onChange={event => setRemember(event.target.checked)} />
+                {spanish ? 'Recordarme hasta 30 días en este dispositivo personal' : 'Remember me for up to 30 days on this personal device'}
+              </label>}
+              {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading || isSocialLoading} data-testid="login-submit">
                 {isLoading ? t('submitting') : t('submit')}
               </Button>

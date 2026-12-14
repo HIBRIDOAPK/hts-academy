@@ -1,3 +1,4 @@
+import { rememberCookie, sessionOptions } from '@/lib/hts/session-policy'
 import { createServerClient } from '@supabase/ssr'
 import { cookies, headers } from 'next/headers'
 import { cookieDomainForHost } from '@/lib/tenant/cookie-domain'
@@ -32,7 +33,7 @@ export async function createClient() {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, {
-                ...options,
+                ...sessionOptions(options, cookieStore.get(rememberCookie)?.value),
                 ...(cookieDomain ? { domain: cookieDomain } : {}),
               })
             )

@@ -1,6 +1,6 @@
 'use client'
 import {useState} from 'react'
-import {issueHtsActivation} from '@/app/actions/hts-activation'
+import {issueHtsActivation,requestHtsRecovery} from '@/app/actions/hts-activation'
 
 type ActivationState='not-issued'|'activation-pending'|'account-confirmed'|'active'|'unknown'
 
@@ -19,6 +19,17 @@ export function IssueActivation({id,state,inviteExpiresAt}:{id:string;state:Acti
   const canIssue=state!=='active'
   return <div className="space-y-2 border-t pt-3">
     <p className="text-sm font-medium">{stateLabel[state]}</p>
+    {state==='active' && <div>
+      <button type="button" className="rounded-md border px-3 py-2 text-sm" disabled={busy}
+        onClick={async () => {
+          if (busy || !window.confirm('¿Solicitar recuperación para el correo verificado del titular?')) return
+          setBusy(true)
+          try { setMessage(await requestHtsRecovery(id)) }
+          catch { setMessage('No se pudo solicitar la recuperación.') }
+          finally { setBusy(false) }
+        }}>{busy ? 'Solicitando…' : 'Solicitar recuperación de contraseña'}</button>
+      {message && <p role="status">{message}</p>}
+    </div>}
     {inviteExpiresAt&&state==='activation-pending'&&<p className="text-xs text-muted-foreground">El enlace vigente vence el {new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'}).format(new Date(inviteExpiresAt))}.</p>}
     {canIssue&&<>
     <form onSubmit={async e=>{

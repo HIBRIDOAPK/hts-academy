@@ -24,7 +24,7 @@ export const getUserRole = cache(async (): Promise<'student' | 'teacher' | 'admi
 
   // Reuse the same authoritative lookup as strict membership checks in this render.
   const memberRole = await getActiveMemberRole()
-  if (memberRole) return memberRole
+  if (memberRole || process.env.HTS_PRIVATE_PREVIEW === 'true') return memberRole
 
   const tenantId = await getCurrentTenantId()
   // Fall back to JWT claims — they describe the token's own tenant only.

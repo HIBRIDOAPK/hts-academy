@@ -82,6 +82,10 @@ export async function getCurrentUserId(): Promise<string | null> {
 export const getSessionUser = cache(async () => {
   const supabase = await createClient()
   const { data: { session } } = await supabase.auth.getSession()
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') {
+    const verifiedId = await getCurrentUserId()
+    if (verifiedId && session?.user.id !== verifiedId) return null
+  }
   return session?.user ?? null
 })
 

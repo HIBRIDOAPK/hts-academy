@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { rememberDevice } from '@/lib/hts/session-policy'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -36,8 +37,11 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
     setError(null)
     try {
       const supabase = createClient()
+      const hts = process.env.HTS_PRIVATE_PREVIEW === 'true'
+      if (hts) rememberDevice(false)
+      const path = hts ? '/auth/confirm?type=recovery' : '/auth/update-password'
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}${localizePath('/auth/update-password', locale)}`,
+        redirectTo: `${window.location.origin}${localizePath(path, locale)}`,
       })
       if (error) throw error
       setSuccess(true)
@@ -45,6 +49,12 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       analytics.track(ANALYTICS_EVENTS.PASSWORD_RESET_REQUESTED, {})
     } catch (error: unknown) {
       const key = passwordResetErrorKey(error)
+      if (process.env.HTS_PRIVATE_PREVIEW === 'true' && key !== 'rateLimited') {
+        // A delivery failure for a known address must not identify an account.
+        setSuccess(true)
+        setRetrySeconds(60)
+        return
+      }
       setError(t(`errors.${key === 'rateLimited' || key === 'delivery' ? key : 'generic'}`))
       if (key === 'rateLimited') setRetrySeconds(60)
     } finally {
@@ -57,12 +67,16 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       <Card>
         <CardHeader>
           <CardTitle>{t(success ? 'success.title' : 'title')}</CardTitle>
-          <CardDescription>{t(success ? 'success.description' : 'description')}</CardDescription>
+          <CardDescription>{success && locale === 'es' && process.env.HTS_PRIVATE_PREVIEW === 'true'
+            ? 'Si la cuenta está habilitada y el envío está disponible, recibirás un enlace. Ábrelo en este mismo navegador.'
+            : t(success ? 'success.description' : 'description')}</CardDescription>
         </CardHeader>
         <CardContent>
           {success ? (
             <div className="flex flex-col gap-4" aria-live="polite">
-              <p className="text-sm text-muted-foreground">{t('success.info', { email: email.trim() })}</p>
+              <p className="text-sm text-muted-foreground">{locale === 'es' && process.env.HTS_PRIVATE_PREVIEW === 'true'
+                ? 'Si el correo no llega, contacta a administración. No compartas tu enlace ni tu contraseña.'
+                : t('success.info', { email: email.trim() })}</p>
               <p className="text-sm text-muted-foreground">{t('success.spam')}</p>
               {error ? <FieldError>{error}</FieldError> : null}
               <Button type="button" variant="outline" data-testid="forgot-password-resend"

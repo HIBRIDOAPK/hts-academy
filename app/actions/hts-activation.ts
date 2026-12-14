@@ -9,9 +9,50 @@ import { issueInvitation } from '@/lib/tenant/invitations'
 import { joinSchool, hasValidInvitation } from '@/lib/tenant/join-school'
 import { activationEnabled, activationUrl, parseActivation, type ActivationKind } from '@/lib/hts/activation'
 import { rateLimit } from '@/lib/rate-limit'
+import { getMailerStatus } from '@/lib/email/status'
+import { sendEmail } from '@/lib/email/send'
+import { buildJoinUrl } from '@/lib/tenant/invitations'
 
 const limiter = rateLimit({interval:60000,uniqueTokenPerInterval:2000})
 const fail = {success:false as const,error:'No se pudo completar la activación. Contacta a administración.'}
+
+// Only the confirmed recipient gets the recovery link. Never return the
+// credential to the operator, accept an arbitrary address or use a Host header.
+export async function requestHtsRecovery(id: string): Promise<string> {
+  const denied = 'No se pudo solicitar la recuperación.'
+  if (!activationEnabled() || typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) return denied
+  const auth = await createClient()
+  const { data: { user }, error } = await auth.auth.getUser()
+  if (error || !user?.email_confirmed_at || user.id !== await getCurrentUserId() ||
+    await getActiveMemberRole() !== 'admin') return denied
+  if (!getMailerStatus().configured) return 'El correo institucional no está configurado. El titular debe usar «Olvidé mi contraseña».'
+  try {
+    await limiter.check(3, 'recovery:' + user.id)
+    await limiter.check(1, 'recipient:' + id)
+    const tenant = await getCurrentTenantId()
+    const admin = createAdminClient()
+    const request = await admin.from('hts_admission_requests').select('email,role')
+      .eq('tenant_id', tenant).eq('id', id).eq('status', 'approved').maybeSingle()
+    if (!request.data || !['student','teacher'].includes(request.data.role)) return denied
+    const email = String(request.data.email).trim().toLowerCase()
+    const accounts = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
+    if (accounts.error || accounts.data.users.length >= 1000) return denied
+    const account = accounts.data.users.find(u => u.email?.toLowerCase() === email)
+    if (!account?.email_confirmed_at) return denied
+    const member = await admin.from('tenant_users').select('role').eq('user_id', account.id)
+      .eq('tenant_id', tenant).eq('status', 'active').maybeSingle()
+    if (member.data?.role !== request.data.role) return denied
+    const link = new URL('/es/auth/confirm', await buildJoinUrl())
+    const generated = await admin.auth.admin.generateLink({ type: 'recovery', email })
+    if (generated.error || generated.data.user.id !== account.id || !generated.data.properties.hashed_token) return denied
+    link.searchParams.set('type', 'recovery')
+    link.searchParams.set('token_hash', generated.data.properties.hashed_token)
+    const sent = await sendEmail({ to: email, subject: 'Recuperación de HTS Academy',
+      html: '<p>Administración inició la recuperación de tu cuenta. Si no la solicitaste, ignora este mensaje.</p><a href="' +
+        link.href.replaceAll('&', '&amp;') + '">Establecer otra contraseña</a>' })
+    return sent ? 'El proveedor aceptó la solicitud. La entrega todavía no está confirmada.' : denied
+  } catch { return denied }
+}
 
 export async function issueHtsActivation(form:FormData):Promise<{success:true;url:string}|{success:false;error:string}> {
   if(!activationEnabled()) return fail

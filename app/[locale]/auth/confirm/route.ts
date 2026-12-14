@@ -18,6 +18,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const requestedNext = searchParams.get('next')
   const next = getSafeNextPath(requestedNext, '/')
 
+  // Default SMTP sends a PKCE code. The branded hook sends token_hash.
+  const code = searchParams.get('code')
+  if (type === 'recovery' && code && !token_hash) {
+    const supabase = await createClient()
+    const flowId = searchParams.get('sb_flow_id')
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined)
+    const valid = !error && data.session && 'redirectType' in data && data.redirectType === 'recovery'
+    redirect(localizePath('/auth/update-password' + (valid ? '' : '?error=invalid_link'), locale))
+  }
   if (token_hash && type) {
     const supabase = await createClient()
 

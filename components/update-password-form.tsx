@@ -45,6 +45,10 @@ export function UpdatePasswordForm({ hasSession, className, ...props }: UpdatePa
       if (error) throw error
       analytics.track(ANALYTICS_EVENTS.PASSWORD_RESET_COMPLETED, {})
       toast.success(t('success'))
+      if (process.env.HTS_PRIVATE_PREVIEW === 'true') {
+        window.location.replace(localizePath('/dashboard', locale))
+        return
+      }
       router.replace(localizePath('/dashboard/student', locale))
       router.refresh()
     } catch (error: unknown) {
