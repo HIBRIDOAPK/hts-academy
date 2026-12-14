@@ -234,7 +234,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
       .select('design_settings, issuer_name, template_name')
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
-      .single(),
+      .maybeSingle(),
     supabase
       .from('certificates')
       .select('certificate_id, user_id, issued_at, verification_code, pdf_url, profiles!certificates_user_id_fkey(full_name, avatar_url)')

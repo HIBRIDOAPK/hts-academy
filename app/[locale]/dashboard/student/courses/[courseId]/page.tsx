@@ -110,7 +110,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
       .eq('entity_type', 'courses')
       .eq('entity_id', numericCourseId)
       .eq('user_id', userId)
-      .single(),
+      .maybeSingle(),
     htsPreview ? Promise.resolve({ data: null }) : supabase
       .from('course_ai_tutors')
       .select('enabled')

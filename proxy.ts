@@ -495,7 +495,7 @@ export default async function proxy(request: NextRequest) {
 
   // Check if user is a member of the current tenant and get their tenant role
   if (!normalizedPath.startsWith('/join-school')) {
-    const { data: membership } = activeMember ? { data: activeMember } : await supabase
+    const { data: membership } = activeMember !== undefined ? { data: activeMember } : await supabase
       .from('tenant_users')
       .select('id, role')
       .eq('user_id', user.id)

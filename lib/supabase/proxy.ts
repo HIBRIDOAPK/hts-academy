@@ -58,8 +58,10 @@ export async function updateSession(request: NextRequest, dashboardTenant?: stri
     : null
   const [{ data, error }, result] = await Promise.all([validation, lookup])
   const user = error ? null : data.user
-  const activeMember = user && result && !result.error && result.data?.user_id === user.id
-    && hint === user.id ? result.data : undefined
+  // A successful empty read means the user is not an active member. Only
+  // missing speculation or an error should trigger another membership read.
+  const activeMember = user && result && !result.error && hint === user.id
+    && (!result.data || result.data.user_id === user.id) ? result.data : undefined
 
   // When the refresh token is invalid/expired, getUser() returns an error with no user.
   // The @supabase/ssr setAll callback may have already fired with the failed session,
