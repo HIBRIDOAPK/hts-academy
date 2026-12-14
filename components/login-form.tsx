@@ -18,7 +18,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { rememberDevice } from '@/lib/hts/session-policy'
 import { htsLoginTarget } from '@/lib/hts/login-target'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import {
   InputGroup,
@@ -31,6 +31,10 @@ import { jwtClaims } from '@/lib/supabase/session-cookie'
 import { useAnalytics } from '@/lib/analytics/client'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import { toAuthFailureCode } from '@/lib/analytics/auth-failure-codes'
+
+const subscribeToHydration = () => () => {}
+const browserReady = () => true
+const serverReady = () => false
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
   tenantId?: string
@@ -49,6 +53,9 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(false)
   const pending = useRef(false)
+  // The static HTS login can paint before its handlers arrive on slow networks.
+  const hydrated = useSyncExternalStore(subscribeToHydration, browserReady, serverReady)
+  const preparing = Boolean(privateTenantId) && !hydrated
   const spanish = locale === 'es'
   const router = useRouter()
   const analytics = useAnalytics()
@@ -187,7 +194,8 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
           <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} aria-busy={preparing || isLoading}>
+            <fieldset disabled={preparing} className="min-w-0">
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="email">{t('email')}</Label>
@@ -244,7 +252,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
               </label>}
               {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
               <Button type="submit" className="w-full" disabled={isLoading || isSocialLoading} data-testid="login-submit">
-                {isLoading ? t('submitting') : t('submit')}
+                {preparing ? (spanish ? 'Preparando acceso…' : 'Preparing sign in…') : isLoading ? t('submitting') : t('submit')}
               </Button>
 
               {googleAuthEnabled && (
@@ -300,6 +308,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
                 </Link>
               </div>
             )}
+            </fieldset>
           </form>
         </CardContent>
       </Card>
