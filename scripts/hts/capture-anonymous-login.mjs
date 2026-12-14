@@ -1,6 +1,7 @@
 import { writeFile, mkdir, readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { loginShell, writeLoginEntry } from './light-login.mjs'
 
 const origin = 'https://hts-academy-preview.megamarket-offcial.workers.dev'
 const moduleTypes = { '.js': 'ESModule', '.wasm': 'CompiledWasm', '.css': 'Text' }
@@ -32,6 +33,7 @@ export async function captureAnonymousLogin(stage, manifest) {
   try {
     await runtime.ready
     const snapshots = []
+    const entry = await writeLoginEntry(stage)
     for (const locale of ['es', 'en']) {
       const response = await runtime.dispatchFetch(origin + '/' + locale + '/auth/login', {
         headers: { Accept: 'text/html', 'Accept-Language': locale },
@@ -43,7 +45,7 @@ export async function captureAnonymousLogin(stage, manifest) {
         || !html.includes('</html>') || !html.includes('/_next/static/')) {
         throw new Error('Unusable anonymous HTS login snapshot: ' + locale + ' (' + response.status + ')')
       }
-      snapshots.push({ locale, html })
+      snapshots.push({ locale, html: loginShell(html,locale,entry) })
     }
     const directory = join(stage, 'assets', '_hts-public')
     await mkdir(directory)
