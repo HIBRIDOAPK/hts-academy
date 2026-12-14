@@ -1,3 +1,5 @@
+import Form from 'next/form'
+import { catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
 import Image from 'next/image'
 import Link from 'next/link'
 import { type CatalogProduct, priceText, productCode, productImage } from '@/lib/hts/commercial-catalog'
@@ -19,9 +21,12 @@ const rows: [string, (product: CatalogProduct) => string | null][] = [
 
 export default async function ComparePage({ params, searchParams }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ equipos?: string | string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const [{ locale }, { equipos }] = await Promise.all([params, searchParams])
+  const [{ locale }, paramsQuery] = await Promise.all([params, searchParams])
+  const { equipos } = paramsQuery
+  const query = catalogQuery(catalogSearch(paramsQuery))
+  const suffix = query ? '?' + query : ''
   const raw = Array.isArray(equipos) ? equipos.slice(0, 3) : (equipos ?? '').slice(0, 130).split(',')
   const codes = [...new Set(raw.flatMap(value => {
     const parsed = productCode.safeParse(value)
@@ -30,18 +35,19 @@ export default async function ComparePage({ params, searchParams }: {
   const products = await catalogItems(codes)
   const href = '/' + locale + '/catalogo'
   return <main className={styles.content} data-testid="hts-commercial-compare">
-    <Link prefetch={false} className={styles.textLink} href={href}>← Volver al catálogo</Link>
+    <Link prefetch={false} className={styles.textLink} href={href + suffix}>← Volver al catálogo</Link>
     <h1 className={styles.compareTitle}>Comparar equipos</h1>
-    <form method="get" action={href + '/comparar'} className={styles.filters}>
+    <Form prefetch={false} key={codes.join()} action={href + '/comparar'} className={styles.filters}>
+      {Array.from(new URLSearchParams(query), ([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       {[0, 1, 2].map(index => <label key={index}>Código del equipo {index + 1}<input name="equipos" defaultValue={codes[index] ?? ''} placeholder="HT-001" maxLength={40} /></label>)}
       <button className={styles.button}>Comparar</button>
-    </form>
-    {products.length < codes.length && <p className={styles.compareTitle} role="status">Hay códigos que no corresponden a equipos publicados.</p>}
+    </Form>
+    {(products.length < codes.length || raw.some(value => value.trim() && !productCode.safeParse(value).success)) && <p className={styles.compareTitle} role="status">Hay códigos que no corresponden a equipos publicados.</p>}
     {products.length > 0 && <div className={styles.table} tabIndex={0} role="region" aria-label="Comparación de equipos">
       <table>
         <thead><tr><th scope="col">Datos del equipo</th>{products.map(product => {
           const image = productImage(product.image_path)
-          return <th key={product.code} scope="col"><Link prefetch={false} href={href + '/' + product.code}>
+          return <th key={product.code} scope="col"><Link prefetch={false} href={href + '/' + product.code + suffix}>
             {image && <Image className={styles.comparePhoto} src={image} alt="" width={128} height={80} unoptimized />}
             {product.brand} {product.model} · {product.code}
           </Link></th>

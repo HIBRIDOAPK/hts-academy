@@ -68,6 +68,7 @@ interface OnboardingMilestone {
 }
 
 interface OnboardingChecklistProps {
+  prefetch?: boolean
   /** Unique key for the localStorage optimistic cache (e.g., "teacher-onboarding") */
   storageKey: string
   /** user_ui_state key (e.g. checklistStateKey('admin')) — dismissal persists server-side */
@@ -83,6 +84,7 @@ interface OnboardingChecklistProps {
 }
 
 export function OnboardingChecklist({
+  prefetch,
   storageKey,
   stateKey,
   dismissed = false,
@@ -340,7 +342,7 @@ export function OnboardingChecklist({
                 className="mt-4 h-auto w-full whitespace-normal py-2 sm:w-auto"
                 size="lg"
                 nativeButton={false}
-                render={<Link href={nextStep.href} />}
+                render={<Link prefetch={prefetch} href={nextStep.href} />}
               >
                 {t('doThisNext', { step: nextStep.label })}
                 <IconArrowRight />
@@ -353,7 +355,7 @@ export function OnboardingChecklist({
               {completedSteps.map((step) => (
                 <Link
                   key={step.id}
-                  href={step.href}
+                  prefetch={prefetch} href={step.href}
                   className="group flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground"
                 >
                   <div className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -378,7 +380,7 @@ export function OnboardingChecklist({
                 {upcomingSteps.map((step) => (
                   <Link
                     key={step.id}
-                    href={step.href}
+                    prefetch={prefetch} href={step.href}
                     className="group/step flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-primary/5"
                   >
                     <div className="size-5 shrink-0 rounded-full border border-muted-foreground/30" />

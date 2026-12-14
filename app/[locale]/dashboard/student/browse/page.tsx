@@ -1,3 +1,4 @@
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
@@ -115,7 +116,7 @@ export default async function BrowseCoursesPage({
       />
 
       {/* Subscription Status */}
-      {!activeSubscription ? (
+      {!activeSubscription ? (isHtsPrivatePreview() ? null : (
         <Alert className="border-warning/20 bg-warning/10">
           <IconAlertCircle className="h-4 w-4 text-warning" />
           <AlertTitle className="text-warning font-semibold">
@@ -133,7 +134,7 @@ export default async function BrowseCoursesPage({
             </div>
           </AlertDescription>
         </Alert>
-      ) : (
+      )) : (
         <Alert className="border-primary/20 bg-brand-tint">
           <IconSparkles className="h-4 w-4 text-brand-text" />
           <AlertTitle className="font-semibold">{t('activeSubscriptionTitle')}</AlertTitle>

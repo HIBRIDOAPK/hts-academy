@@ -4,7 +4,7 @@ import { withSlug } from '@/lib/slug'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { IconCheck, IconPlayerPlay, IconArrowLeft, IconLock, IconMessages } from '@tabler/icons-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 interface Lesson {
   id: number
@@ -31,6 +31,8 @@ export function LessonSidebar({
   requireSequentialCompletion = false,
   communityHref,
 }: LessonSidebarProps) {
+  const locale = useLocale()
+  const coursePath = `/${locale}/dashboard/student/courses/${withSlug(courseId, courseTitle)}`
   const t = useTranslations('components.lessonSidebar')
   const tc = useTranslations('community')
   const completedCount = lessons.filter(l => l.isCompleted).length
@@ -41,7 +43,7 @@ export function LessonSidebar({
       {/* Course header */}
       <div className="sticky top-0 bg-card/80 backdrop-blur-sm border-b p-4 z-10">
         <Link
-          href={`/dashboard/student/courses/${courseId}`}
+          href={coursePath} prefetch={false}
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
         >
           <IconArrowLeft className="h-3 w-3" />
@@ -134,7 +136,7 @@ export function LessonSidebar({
                   </div>
                 ) : (
                   <Link
-                    href={`/dashboard/student/courses/${courseId}/lessons/${withSlug(lesson.id, lesson.title)}`}
+                    prefetch={false} href={`${coursePath}/lessons/${withSlug(lesson.id, lesson.title)}`}
                     aria-current={isActive ? 'page' : undefined}
                     className={cn(
                       'flex items-start gap-3 rounded-lg px-3 py-2.5 text-sm transition-all group',

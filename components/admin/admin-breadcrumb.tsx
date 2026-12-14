@@ -13,6 +13,7 @@ interface AdminBreadcrumbProps {
     items: {
         label: React.ReactNode
         href?: string
+        prefetch?: boolean
     }[]
     className?: string
 }
@@ -30,7 +31,7 @@ export function AdminBreadcrumb({ items, className }: AdminBreadcrumbProps) {
                                 {isLast || !item.href ? (
                                     <BreadcrumbPage>{item.label}</BreadcrumbPage>
                                 ) : (
-                                    <BreadcrumbLink render={<Link href={item.href} />}>
+                                    <BreadcrumbLink render={<Link href={item.href} prefetch={item.prefetch} />}>
                                         {item.label}
                                     </BreadcrumbLink>
                                 )}

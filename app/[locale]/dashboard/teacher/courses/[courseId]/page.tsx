@@ -331,7 +331,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
       <div data-tour="course-header" className="sticky top-0 z-10 border-b bg-card">
         <div className="mx-auto w-full container px-6 py-4 lg:px-8">
           <PageHeader
-            back={{ href: '/dashboard/teacher/courses', label: t('backToCourses') }}
+            back={{ href: `/${locale}/dashboard/teacher/courses`, prefetch: prefetchCourseLinks, label: t('backToCourses') }}
             title={<span className="line-clamp-3" title={course.title}>{course.title}</span>}
             badges={
               <Badge variant={course.status === 'published' ? 'default' : 'secondary'} className={course.status === 'published' ? 'bg-success/10 text-success border-success/30' : ''}>
@@ -521,7 +521,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
           <TabsContent value="exercises" className="space-y-4" data-tour="course-exercises">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">{t('practice.title')}</h2>
-              <Link href={`/dashboard/teacher/courses/${courseId}/exercises/new`}>
+              <Link href={`${coursePath}/exercises/new`} prefetch={prefetchCourseLinks}>
                 <Button size="sm" className="gap-2">
                   <IconPlus className="h-3.5 w-3.5" />
                   {t('practice.addExercise')}
@@ -533,7 +533,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                 items={exercises.map((exercise) => ({ id: exercise.id, title: exercise.title ?? '', status: exercise.status, createdAt: exercise.created_at, content: (
                   <div className="flex items-center gap-3">
                     <BulkContentCheckbox id={exercise.id} title={exercise.title ?? ''} />
-                    <Link href={`/dashboard/teacher/courses/${courseId}/exercises/${exercise.id}`} className="min-w-0 flex-1">
+                    <Link href={`${coursePath}/exercises/${exercise.id}`} prefetch={prefetchCourseLinks} className="min-w-0 flex-1">
                     <Card className="group transition-all duration-200 hover:shadow-md cursor-pointer">
                       <CardContent className="flex items-center justify-between p-4">
                         <div className="flex items-center gap-4">
@@ -575,7 +575,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                     <p className="text-sm text-muted-foreground max-w-sm mb-6">
                       {t('practice.description')}
                     </p>
-                    <Link href={`/dashboard/teacher/courses/${courseId}/exercises/new`}>
+                    <Link href={`${coursePath}/exercises/new`} prefetch={prefetchCourseLinks}>
                       <Button className="gap-2">
                         <IconPlus className="h-4 w-4" />
                         {t('practice.createFirst')}
@@ -681,7 +681,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
           <TabsContent value="certificates" className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">{t('certificates.title')}</h2>
-              <Link href={`/dashboard/teacher/courses/${courseId}/certificates/settings`}>
+              <Link href={`${coursePath}/certificates/settings`} prefetch={prefetchCourseLinks}>
                 <Button variant="outline" size="sm" className="gap-2">
                   <IconSettings className="h-3.5 w-3.5" />
                   {certificateTemplate ? t('certificates.templates.edit') : t('certificates.templates.create')}
@@ -726,7 +726,7 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
                         <IconAward size={28} className="text-muted-foreground/40" />
                       </div>
                       <h3 className="font-semibold mb-1">{t('certificates.templates.noTemplate')}</h3>
-                      <Link href={`/dashboard/teacher/courses/${courseId}/certificates/settings`} className="mt-4">
+                      <Link href={`${coursePath}/certificates/settings`} prefetch={prefetchCourseLinks} className="mt-4">
                         <Button variant="outline" size="sm">
                           {t('certificates.templates.create')}
                         </Button>

@@ -63,10 +63,12 @@ export function PageShell({
 
 /** Single standard back affordance: labelled, text-sm, muted. */
 export function BackLink({
+  prefetch,
   href,
   children,
   className,
 }: {
+  prefetch?: boolean
   href: string
   children: ReactNode
   className?: string
@@ -74,6 +76,7 @@ export function BackLink({
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className={cn(
         'inline-flex h-6 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground',
         className
@@ -105,12 +108,12 @@ export function PageHeader({
   actions?: ReactNode
   /** Inline after the title (status badges). */
   badges?: ReactNode
-  back?: { href: string; label: ReactNode }
+  back?: { href: string; label: ReactNode; prefetch?: boolean }
   className?: string
 }) {
   return (
     <header className={cn('space-y-2', className)}>
-      {back && <BackLink href={back.href}>{back.label}</BackLink>}
+      {back && <BackLink href={back.href} prefetch={back.prefetch}>{back.label}</BackLink>}
       <div
         className={cn(
           'flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between',

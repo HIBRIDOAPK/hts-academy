@@ -113,17 +113,9 @@ function NavEntry({ item, privatePreview, onNavigate }: { item: NavItem; private
     const href = `/${locale}${item.href}`
     const { isActive } = useActiveNav()
     const active = isActive(item.href)
-    const [intent, setIntent] = React.useState(false)
-    const canPrefetch = privatePreview && !active && /^\/dashboard\/(teacher|student)\/courses$/.test(item.href)
+    // On HTS the intent request raced the click and ran both auth checks twice.
     const link = (
-        <Link href={href} prefetch={privatePreview && !(canPrefetch && intent) ? false : undefined}
-            onNavigate={onNavigate}
-            onPointerEnter={canPrefetch ? (event) => {
-                if (event.pointerType === 'mouse') setIntent(true)
-            } : undefined}
-            onFocus={canPrefetch ? (event) => {
-                if (event.currentTarget.matches(':focus-visible')) setIntent(true)
-            } : undefined} />
+        <Link href={href} prefetch={privatePreview ? false : undefined} onNavigate={onNavigate} />
     )
     const tourProps = item.tourId ? { 'data-tour': item.tourId } : {}
     const badge = useNavBadge(item.badgeKey)

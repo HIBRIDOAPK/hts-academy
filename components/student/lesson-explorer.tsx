@@ -165,10 +165,11 @@ export function LessonExplorer({
           {visible.map((lesson) => (
             <li key={lesson.id}>
               <Link
+                prefetch={false}
                 href={
                   previewBase
                     ? `${previewBase}/${lesson.id}`
-                    : `/dashboard/student/courses/${courseId}/lessons/${withSlug(lesson.id, lesson.title)}`
+                    : `/${locale}/dashboard/student/courses/${courseId}/lessons/${withSlug(lesson.id, lesson.title)}`
                 }
                 className="group flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/40 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:p-4"
               >

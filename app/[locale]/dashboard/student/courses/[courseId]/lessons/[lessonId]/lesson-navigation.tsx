@@ -25,7 +25,7 @@ import {
   IconCircleCheck,
   IconCertificate,
 } from '@tabler/icons-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import confetti from 'canvas-confetti'
 import { toast } from 'sonner'
 import { useCheckpoints } from '@/components/lesson/checkpoints/checkpoints-provider'
@@ -36,8 +36,9 @@ interface LessonNavigationProps {
   lessonId: number
   courseId: number
   isCompleted: boolean
-  prevLessonId?: number
-  nextLessonId?: number
+  courseSlug?: string
+  prevLessonId?: number | string
+  nextLessonId?: number | string
   tenantId: string
   requireSequentialCompletion?: boolean
   completedCount?: number
@@ -47,6 +48,7 @@ interface LessonNavigationProps {
 export function LessonNavigation({
   lessonId,
   courseId,
+  courseSlug,
   isCompleted,
   prevLessonId,
   nextLessonId,
@@ -54,6 +56,8 @@ export function LessonNavigation({
   completedCount = 0,
   totalLessons = 0,
 }: LessonNavigationProps) {
+  const locale = useLocale()
+  const coursePath = `/${locale}/dashboard/student/courses/${courseSlug ?? courseId}`
   const t = useTranslations('components.lessonNavigation')
   const tGamification = useTranslations('components.gamification')
   const [loading, setLoading] = useState(false)
@@ -103,13 +107,13 @@ export function LessonNavigation({
 
   useHotkey('ArrowLeft', () => {
     if (prevLessonId) {
-      router.push(`/dashboard/student/courses/${courseId}/lessons/${prevLessonId}`)
+      router.push(`${coursePath}/lessons/${prevLessonId}`)
     }
   }, { enabled: !!prevLessonId })
 
   useHotkey('ArrowRight', () => {
     if (nextLessonId && !nextBlocked) {
-      router.push(`/dashboard/student/courses/${courseId}/lessons/${nextLessonId}`)
+      router.push(`${coursePath}/lessons/${nextLessonId}`)
     }
   }, { enabled: !!nextLessonId && !nextBlocked })
 
@@ -286,7 +290,7 @@ export function LessonNavigation({
 
       if (nextLessonId) {
         startTransition(() => {
-          router.push(`/dashboard/student/courses/${courseId}/lessons/${nextLessonId}`)
+          router.push(`${coursePath}/lessons/${nextLessonId}`)
         })
       } else {
         startTransition(() => { router.refresh() })
@@ -321,14 +325,14 @@ export function LessonNavigation({
         {/* Previous */}
         <div className="flex-1 flex justify-start">
           {prevLessonId ? (
-            <Link href={`/dashboard/student/courses/${courseId}/lessons/${prevLessonId}`}>
+            <Link prefetch={false} href={`${coursePath}/lessons/${prevLessonId}`}>
               <Button variant="ghost" size="sm" title={`${t('previous')} (←)`} className="gap-1.5 text-muted-foreground hover:text-foreground max-sm:h-10 max-sm:min-w-10">
                 <IconArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">{t('previous')}</span>
               </Button>
             </Link>
           ) : (
-            <Link href={`/dashboard/student/courses/${courseId}`}>
+            <Link prefetch={false} href={coursePath}>
               <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground max-sm:h-10 max-sm:min-w-10">
                 <IconArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">{t('backToCourse')}</span>
@@ -375,7 +379,7 @@ export function LessonNavigation({
                 <IconArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Link href={`/dashboard/student/courses/${courseId}/lessons/${nextLessonId}`}>
+              <Link prefetch={false} href={`${coursePath}/lessons/${nextLessonId}`}>
                 <Button size="sm" title={`${t('next')} (→)`} className="gap-1.5 max-sm:h-10 max-sm:min-w-10">
                   <span className="hidden sm:inline">{t('next')}</span>
                   <IconArrowRight className="h-4 w-4" />
@@ -383,7 +387,7 @@ export function LessonNavigation({
               </Link>
             )
           ) : (
-            <Link href={`/dashboard/student/courses/${courseId}`}>
+            <Link prefetch={false} href={coursePath}>
               <Button size="sm" className="gap-1.5 max-sm:h-10 max-sm:min-w-10">
                 <span className="hidden sm:inline">{t('finishCourse')}</span>
                 <IconCheck className="h-4 w-4" />

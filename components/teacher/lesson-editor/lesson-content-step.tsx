@@ -12,7 +12,7 @@ import { GenerateQuestionsDialog } from './generate-questions-dialog'
 import { useLessonEditor } from './lesson-editor-context'
 
 export function LessonContentStep() {
-  const { formData, updateField, contentMode, setContentMode, courseId, initialData } = useLessonEditor()
+  const { steps, formData, updateField, contentMode, setContentMode, courseId, initialData } = useLessonEditor()
   const t = useTranslations('dashboard.teacher.lessonEditor')
 
   return (
@@ -28,7 +28,7 @@ export function LessonContentStep() {
         </div>
 
         <div className="flex items-center gap-2">
-          <GenerateQuestionsDialog />
+          {steps.some(step => step.key === 'ai-task') && <GenerateQuestionsDialog />}
           <span className="text-xs text-muted-foreground mr-1">
             {t('editorMode')}
           </span>

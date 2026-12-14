@@ -57,7 +57,7 @@ export default async function StudentCertificatesPage() {
             : t('subtitle')
         }
         actions={
-          <Link href="/dashboard/student/courses">
+          <Link prefetch={false} href="/dashboard/student/courses">
             <Button variant="outline" size="sm" className="gap-1.5">
               <IconBook2 size={14} />
               {t('myCourses')}
@@ -111,7 +111,7 @@ export default async function StudentCertificatesPage() {
           <p className="text-sm text-muted-foreground mb-8 max-w-sm mx-auto leading-relaxed">
             {t('noCertificatesDescription')}
           </p>
-          <Link href="/dashboard/student/browse">
+          <Link prefetch={false} href="/dashboard/student/browse">
             <Button>{t('browseCourses')}</Button>
           </Link>
         </div>

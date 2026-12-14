@@ -1,3 +1,4 @@
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import dynamic from 'next/dynamic'
@@ -70,6 +71,7 @@ export default async function NewLessonPage({ params, searchParams }: PageProps)
       />
       {fromNewCourse && <FirstLessonHint courseTitle={course.title} />}
       <LessonEditor
+        aiEnabled={!isHtsPrivatePreview()}
         courseId={parseInt(courseId)}
         courseTitle={course.title}
         initialSequence={nextSequence}

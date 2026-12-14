@@ -245,7 +245,7 @@ export function CoursesTable({
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<Link href={`/dashboard/teacher/courses/${row.original.id}`} />}
+              render={<Link prefetch={false} href={`/${locale}/dashboard/teacher/courses/${row.original.id}`} />}
             >
               <IconSettings className="h-4 w-4" />
               {t('actions.manage')}
@@ -290,7 +290,7 @@ export function CoursesTable({
             <DataTableEmptyMessage>
               <DataTableEmptyTitle>{t('empty')}</DataTableEmptyTitle>
               <DataTableEmptyDescription>{t('emptyDesc')}</DataTableEmptyDescription>
-              <Button size="sm" className="mt-4 gap-2" nativeButton={false} render={<Link href="/dashboard/admin/courses/new" />}>
+              <Button size="sm" className="mt-4 gap-2" nativeButton={false} render={<Link prefetch={false} href={`/${locale}/dashboard/admin/courses/new`} />}>
                 <IconPlus className="h-3.5 w-3.5" />
                 {t('createFirst')}
               </Button>

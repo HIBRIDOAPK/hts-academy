@@ -1,3 +1,4 @@
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 import { withSlug } from '@/lib/slug'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { signStoredAttachments } from '@/lib/ai/attachments'
@@ -66,21 +67,7 @@ export default async function LessonPage({ params }: PageProps) {
 
   // #868: the sidebar links to the course feed when the plan includes it.
   // Started now, awaited below; it never rejects.
-  const communityEnabled = isCommunityEnabled(tenantId)
-
-  // Last-seen tracking (#650): one lesson_views row per (user, lesson), stamped
-  // on every open. The teacher Students tab reads it as "last activity", so a
-  // student who re-reads without completing anything no longer looks stalled.
-  // Values are server-derived; a failure must never block the lesson itself.
-  const viewTracked = supabase
-    .from('lesson_views')
-    .upsert(
-      { lesson_id: parseInt(lessonId), user_id: userId, viewed_at: new Date().toISOString() },
-      { onConflict: 'user_id,lesson_id' }
-    )
-    .then(({ error }: { error: { message: string } | null }) => {
-      if (error) console.error('lesson_views upsert failed:', error.message)
-    })
+  const communityEnabled = isHtsPrivatePreview() ? Promise.resolve(false) : isCommunityEnabled(tenantId)
 
   const { data: lessonData, error: lessonError } = await supabase
     .from('lessons')
@@ -111,7 +98,6 @@ export default async function LessonPage({ params }: PageProps) {
   if (lessonError || !lessonData) {
     notFound()
   }
-  await viewTracked
 
   // The lesson is looked up by id alone, so the gate above is only as good as
   // the URL's courseId actually owning it (#509).
@@ -126,6 +112,20 @@ export default async function LessonPage({ params }: PageProps) {
   if (courseId !== courseSlug || lessonId !== lessonSlug) {
     redirect(`/dashboard/student/courses/${courseSlug}/lessons/${lessonSlug}`)
   }
+  // Last-seen tracking (#650): one lesson_views row per (user, lesson), stamped
+  // on every open. The teacher Students tab reads it as "last activity", so a
+  // student who re-reads without completing anything no longer looks stalled.
+  // Values are server-derived; a failure must never block the lesson itself.
+  const viewTracked = supabase
+    .from('lesson_views')
+    .upsert(
+      { lesson_id: parseInt(lessonId), user_id: userId, viewed_at: new Date().toISOString() },
+      { onConflict: 'user_id,lesson_id' }
+    )
+    .then(({ error }: { error: { message: string } | null }) => {
+      if (error) console.error('lesson_views upsert failed:', error.message)
+    })
+
   const aiTask = Array.isArray(lessonData.lessons_ai_tasks)
     ? lessonData.lessons_ai_tasks?.[0]
     : lessonData.lessons_ai_tasks;
@@ -291,7 +291,7 @@ export default async function LessonPage({ params }: PageProps) {
     percent: sidebarLessons.length > 0 ? Math.round((completedCount / sidebarLessons.length) * 100) : 0,
   })
 
-  const lessonMdx = await serializeLessonMdx(lesson.content)
+  const [lessonMdx] = await Promise.all([serializeLessonMdx(lesson.content), viewTracked])
 
   const currentIndex = allLessons?.findIndex((l) => l.id === lesson.id) ?? -1
   const prevLesson = currentIndex > 0 ? allLessons?.[currentIndex - 1] : null
@@ -328,7 +328,7 @@ export default async function LessonPage({ params }: PageProps) {
               </div>
               <h2 className="text-lg font-semibold mb-2">{t('lessonLocked')}</h2>
               <p className="text-sm text-muted-foreground mb-6">{t('completePreviousFirst')}</p>
-              <Link href={`/dashboard/student/courses/${courseId}/lessons/${prevLessonForUnlock.id}`}>
+              <Link prefetch={false} href={`/dashboard/student/courses/${courseId}/lessons/${withSlug(prevLessonForUnlock.id, prevLessonForUnlock.title)}`}>
                 <Button size="sm" className="gap-2">
                   {t('goToLesson', { title: prevLessonForUnlock.title })}
                 </Button>
@@ -490,8 +490,9 @@ export default async function LessonPage({ params }: PageProps) {
           lessonId={lesson.id}
           courseId={parseInt(courseId)}
           isCompleted={isCurrentLessonCompleted}
-          prevLessonId={prevLesson?.id}
-          nextLessonId={nextLesson?.id}
+          courseSlug={courseSlug}
+          prevLessonId={prevLesson ? withSlug(prevLesson.id, prevLesson.title) : undefined}
+          nextLessonId={nextLesson ? withSlug(nextLesson.id, nextLesson.title) : undefined}
           tenantId={tenantId}
           requireSequentialCompletion={requireSequential}
           completedCount={completedCount}

@@ -1,3 +1,6 @@
+import Form from 'next/form'
+import { catalogSearch, filterCatalog, indexProduct } from '@/lib/hts/catalog-search'
+import { fetchAllRows } from '@/lib/supabase/fetch-all-rows'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { importCatalogCsv, saveCatalogProduct } from '@/app/actions/admin/commercial-catalog'
@@ -29,10 +32,20 @@ export default async function ManageCatalog({ params, searchParams }: {
   const page = typeof search.page === 'string' && /^\d{1,3}$/.test(search.page) ? Math.max(1, Number(search.page)) : 1
   const edit = productCode.safeParse(search.editar)
   const db = createAdminClient()
-  let query = db.from(catalogTable).select('code,brand,model,published', { count: 'exact' })
-  if (q) query = query.ilike('search_text', '%' + q + '%')
+  async function searchProducts() {
+    const offset = (page - 1) * 24
+    if (!q) return db.from(catalogTable).select('code,brand,model,published', { count: 'exact' })
+      .order('code').range(offset, offset + 23)
+    // Keep this private projection on the server, behind canManageCatalog().
+    const rows = await fetchAllRows(catalogTable, (from, to) =>
+      db.from(catalogTable).select(catalogFields + ',published', { count: 'exact' })
+        .order('code').range(from, to).returns<Row[]>())
+    const matches = filterCatalog(rows.map(indexProduct), catalogSearch({ q }))
+    const codes = new Set(matches.slice(offset, offset + 24).map(row => row.code))
+    return { data: rows.filter(row => codes.has(row.code)), count: matches.length, error: null }
+  }
   const [list, selected] = await Promise.all([
-    query.order('code').range((page - 1) * 24, page * 24 - 1),
+    searchProducts(),
     edit.success ? db.from(catalogTable).select(catalogFields + ',published').eq('code', edit.data).maybeSingle<Row>() : null,
   ])
   if ((list.error && list.error.code !== 'PGRST103') || selected?.error) throw new Error('No fue posible cargar la administración del catálogo')
@@ -41,31 +54,32 @@ export default async function ManageCatalog({ params, searchParams }: {
   const pagination = (n: number) => href + '?' + new URLSearchParams({ q, page: String(n) })
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <nav className="flex flex-wrap gap-4 text-sm">
-      <Link href={'/' + locale + '/dashboard/admin/landing-page'}>← Sitio Web</Link>
+      <Link prefetch={false} href={'/' + locale + '/dashboard/admin/landing-page'}>← Sitio Web</Link>
       <Link prefetch={false} href={'/' + locale + '/catalogo'} className="underline">Ver catálogo público</Link>
     </nav>
     <h1 className="text-2xl font-semibold">Catálogo comercial</h1>
     {message && <p role="status" className="rounded border p-3">{message}</p>}
     <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
       <section className="space-y-3">
-        <form action={href} method="get" className="flex items-end gap-2">
-          <label className="grow">Marca, modelo o código<input className={fieldClass} name="q" defaultValue={q} maxLength={100} type="search" /></label>
+        <Form key={q} action={href} prefetch={false} className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 grow">Marca, modelo, categoría o característica<input className={fieldClass} name="q" defaultValue={q} maxLength={100} type="search" /></label>
           <button className={buttonClass}>Buscar</button>
-        </form>
-        <p className="text-sm">{list.count ?? 0} equipos</p>
+          {q && <Link prefetch={false} href={href}>Limpiar</Link>}
+        </Form>
+        <p role="status" className="text-sm">{list.count ?? 0} equipos{q && !list.count ? ' · Sin coincidencias' : ''}</p>
         <ul className="divide-y rounded-lg border">
           {(list.data ?? []).map(row => <li key={row.code}><Link prefetch={false} href={href + '?' + new URLSearchParams({ editar: row.code, q, page: String(page) })} className="block p-3 text-sm hover:underline">
             <strong>{row.code}</strong> · {row.brand} {row.model} <span className="block text-xs text-muted-foreground">{row.published ? 'Publicado' : 'Borrador'}</span>
           </Link></li>)}
         </ul>
         <nav className="flex gap-3 text-sm" aria-label="Páginas de equipos">
-          {page > 1 && <Link href={pagination(page - 1)}>← Anterior</Link>}
-          {page * 24 < (list.count ?? 0) && <Link href={pagination(page + 1)}>Siguiente →</Link>}
+          {page > 1 && <Link prefetch={false} href={pagination(page - 1)}>← Anterior</Link>}
+          {page * 24 < (list.count ?? 0) && <Link prefetch={false} href={pagination(page + 1)}>Siguiente →</Link>}
         </nav>
       </section>
       <div className="space-y-4">
         <form action={saveCatalogProduct} key={product?.code ?? 'new'} className="space-y-4 rounded-lg border p-4">
-          <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{product ? 'Editar ' + product.code : 'Nuevo equipo'}</h2>{product && <Link href={href} className="text-sm underline">Nuevo equipo</Link>}</div>
+          <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{product ? 'Editar ' + product.code : 'Nuevo equipo'}</h2>{product && <Link prefetch={false} href={href} className="text-sm underline">Nuevo equipo</Link>}</div>
           <input type="hidden" name="locale" value={locale} />
           <div className="grid gap-3 sm:grid-cols-2">
             <label>Código<input className={fieldClass} name="code" required maxLength={40} defaultValue={product?.code} readOnly={!!product} /></label>

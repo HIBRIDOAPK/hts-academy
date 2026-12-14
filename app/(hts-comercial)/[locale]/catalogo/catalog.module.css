@@ -65,3 +65,8 @@
 @media (max-width:1020px) { .grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:700px) { .hero,.detail { grid-template-columns:1fr; } .heroPhoto { aspect-ratio:2.1; max-width:none; } .filters,.grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .grid { gap:.55rem; } .cardBody,.cardPrice { padding-left:.65rem; padding-right:.65rem; } .photo { padding:.6rem; } .photo img { max-height:6rem; } }
 @media (max-width:420px) { .specs div { grid-template-columns:1fr; gap:.1rem; } .detailPhoto img { width:100%; height:auto; } }
+
+
+.filterActions button.textLink,.pagination button { border:0; background:transparent; text-decoration:underline; color:var(--navy); min-height:2.6rem; }
+.filters label { min-width:0; }
+@media (max-width:700px) { .filters :is(input,select) { font-size:1rem; } }

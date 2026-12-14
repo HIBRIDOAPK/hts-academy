@@ -10,12 +10,12 @@ import { requireCourseAccess } from '@/lib/services/course-access-guard'
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
-  params: Promise<{ courseId: string }>
+  params: Promise<{ courseId: string; locale: string }>
 }
 
 export default async function ExamsPage({ params }: PageProps) {
   const supabase = createAdminClient()
-  const [{ courseId }, t, tenantId, userId] = await Promise.all([
+  const [{ courseId, locale }, t, tenantId, userId] = await Promise.all([
     params, getTranslations('exams.list'), getCurrentTenantId(), getCurrentUserId(),
   ])
   if (!userId) redirect('/auth/login')
@@ -59,7 +59,7 @@ export default async function ExamsPage({ params }: PageProps) {
     return (
       <PageShell variant="wide">
         <PageHeader
-          back={{ href: `/dashboard/student/courses/${courseId}`, label: course.title }}
+          back={{ href: `/${locale}/dashboard/student/courses/${courseId}`, prefetch: isHtsPrivatePreview() ? false : undefined, label: course.title }}
           title={t('title')}
           description={t('subtitle')}
         />
@@ -92,7 +92,7 @@ export default async function ExamsPage({ params }: PageProps) {
   return (
     <PageShell variant="wide">
       <PageHeader
-        back={{ href: `/dashboard/student/courses/${courseId}`, label: courseTitle }}
+        back={{ href: `/${locale}/dashboard/student/courses/${courseId}`, prefetch: isHtsPrivatePreview() ? false : undefined, label: courseTitle }}
         title={t('title')}
         description={t('subtitle')}
       />

@@ -27,11 +27,11 @@ import { CourseCommunityEntry } from '@/components/community/course-community-en
 import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
-  params: Promise<{ courseId: string }>
+  params: Promise<{ courseId: string; locale: string }>
 }
 
 export default async function CourseOverviewPage({ params }: PageProps) {
-  const { courseId } = await params
+  const { courseId, locale } = await params
   const supabase = createAdminClient()
   const t = await getTranslations('courseDetails')
   const tenantId = await getCurrentTenantId()
@@ -176,7 +176,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
   return (
     <PageShell variant="wide">
       <PageHeader
-        back={{ href: '/dashboard/student', label: t('backToLearning') }}
+        back={{ href: `/${locale}/dashboard/student`, prefetch: htsPreview ? false : undefined, label: t('backToLearning') }}
         title={course.title}
         description={
           authorProfile && (
@@ -191,7 +191,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
         actions={
           <>
             {exerciseCount > 0 && (
-              <Link href={`/dashboard/student/courses/${courseId}/exercises`}>
+              <Link prefetch={htsPreview ? false : undefined} href={`/${locale}/dashboard/student/courses/${courseId}/exercises`}>
                 <Button size="sm" variant="outline" className="gap-2">
                   <IconBarbell className="h-3.5 w-3.5" />
                   {t('exercises', { count: exerciseCount })}
@@ -199,7 +199,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
               </Link>
             )}
             {examCount > 0 && (
-              <Link href={`/dashboard/student/courses/${courseId}/exams`}>
+              <Link prefetch={htsPreview ? false : undefined} href={`/${locale}/dashboard/student/courses/${courseId}/exams`}>
                 <Button size="sm" variant="outline" className="gap-2">
                   <IconFileText className="h-3.5 w-3.5" />
                   {t('exams', { count: examCount })}
@@ -207,7 +207,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
               </Link>
             )}
             {nextLesson && (
-              <Link href={`/dashboard/student/courses/${courseId}/lessons/${nextLesson.id}`}>
+              <Link prefetch={htsPreview ? false : undefined} href={`/${locale}/dashboard/student/courses/${courseId}/lessons/${withSlug(nextLesson.id, nextLesson.title)}`}>
                 <Button size="sm" className="gap-2">
                   <IconPlayerPlay className="h-3.5 w-3.5 fill-current" />
                   {completedCount > 0 ? t('continue') : t('startNow')}

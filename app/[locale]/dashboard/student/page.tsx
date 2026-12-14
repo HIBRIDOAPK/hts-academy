@@ -192,7 +192,7 @@ export default async function StudentDashboard() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-bold">{t('inProgressCourses')}</h2>
-                  <Link href="/dashboard/student/courses" className="text-sm text-brand-text hover:underline font-medium">
+                  <Link prefetch={preview ? false : undefined} href={`/${locale}/dashboard/student/courses`} className="text-sm text-brand-text hover:underline font-medium">
                     {tCommon('viewAll')}
                   </Link>
                 </div>
@@ -213,7 +213,7 @@ export default async function StudentDashboard() {
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {coursesCompleted.slice(0, 4).map((course) => (
-                    <Link key={course.course_id} href={`/dashboard/student/courses/${withSlug(course.course_id, course.title)}`}>
+                    <Link prefetch={preview ? false : undefined} key={course.course_id} href={`/dashboard/student/courses/${withSlug(course.course_id, course.title)}`}>
                       <div className="bg-card border border-border rounded-xl p-3.5 sm:p-4 hover:border-success/30 active:border-success/30 transition-colors group">
                         <h3 className="text-sm font-bold truncate group-hover:text-brand-text transition-colors">{course.title}</h3>
                         <p className="text-xs text-success font-medium mt-1">
@@ -252,7 +252,7 @@ export default async function StudentDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">
                     {t('startJourneyDesc')}
                   </p>
-                  <Link href="/pricing" prefetch={preview ? false : undefined}>
+                  <Link href={preview ? `/${locale}/dashboard/student/browse` : "/pricing"} prefetch={preview ? false : undefined}>
                     <Button>{tCommon('browseCourses')}</Button>
                   </Link>
                 </div>
@@ -284,6 +284,7 @@ export default async function StudentDashboard() {
         {/* Getting Started Checklist */}
         <div data-tour="student-checklist">
         <OnboardingChecklist
+          prefetch={preview ? false : undefined}
           storageKey={`student-${user.id}`}
           stateKey={checklistStateKey('student')}
           dismissed={isChecklistDismissed(uiState, 'student')}

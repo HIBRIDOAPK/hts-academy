@@ -15,6 +15,7 @@ import {
 } from '@tabler/icons-react'
 
 export interface LessonEditorProps {
+  aiEnabled?: boolean
   courseId: number
   courseTitle: string
   initialSequence: number
@@ -110,6 +111,7 @@ export function useLessonEditor() {
 }
 
 export function LessonEditorProvider({
+  aiEnabled = true,
   courseId,
   courseTitle,
   initialSequence,
@@ -275,12 +277,12 @@ export function LessonEditorProvider({
       icon: <IconPaperclip className="h-4 w-4" />,
       complete: hasResources,
     },
-    {
-      key: 'ai-task',
+    ...(aiEnabled ? [{
+      key: 'ai-task' as const,
       label: t('aiTaskTitle'),
       icon: <IconRobot className="h-4 w-4" />,
       complete: hasAITask,
-    },
+    }] : []),
   ]
 
   const value = useMemo(() => ({
@@ -290,7 +292,7 @@ export function LessonEditorProvider({
     setContentMode, setError,
     isDetailsComplete, isContentComplete, hasAITask, hasResources, steps,
   }), [formData, savedTask, loading, error, saveSuccess, activeStep, showPreview, contentMode,
-    initialData, courseId, courseTitle, isDetailsComplete, isContentComplete, hasAITask, hasResources])
+    initialData, courseId, courseTitle, isDetailsComplete, isContentComplete, hasAITask, hasResources, aiEnabled])
 
   return (
     <LessonEditorContext value={value}>

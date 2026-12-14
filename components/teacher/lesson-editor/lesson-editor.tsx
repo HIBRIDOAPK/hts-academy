@@ -15,9 +15,16 @@ import type { LessonEditorProps } from './lesson-editor-context'
 import { LessonEditorHeader } from './lesson-editor-header'
 import { LessonEditorActions } from './lesson-editor-actions'
 import { LessonDetailsStep } from './lesson-details-step'
-import { LessonContentStep } from './lesson-content-step'
-import { LessonAITaskStep } from './lesson-ai-task-step'
-import { LessonPreviewPanel } from './lesson-preview-panel'
+import dynamic from 'next/dynamic'
+
+function LoadingStep() {
+  return <div role="status" aria-busy="true" className="h-32 animate-pulse rounded-lg bg-muted" />
+}
+
+// The initial details and resources steps need neither the block editor nor MDX.
+const LessonContentStep = dynamic(() => import('./lesson-content-step').then(m => m.LessonContentStep), { loading: LoadingStep })
+const LessonAITaskStep = dynamic(() => import('./lesson-ai-task-step').then(m => m.LessonAITaskStep), { loading: LoadingStep })
+const LessonPreviewPanel = dynamic(() => import('./lesson-preview-panel').then(m => m.LessonPreviewPanel), { loading: LoadingStep })
 
 export function LessonEditor(props: LessonEditorProps) {
   return (
@@ -98,7 +105,7 @@ function LessonEditorShell() {
           </div>
         </div>
 
-        <LessonPreviewPanel />
+        {showPreview && <LessonPreviewPanel />}
       </div>
 
       {/* ── Bottom Bar (mobile) ─────────────────────────────── */}

@@ -63,7 +63,6 @@ export default async function TeacherDashboard() {
             course_id, title, thumbnail_url, status,
             ${TEACHER_ASSIGNMENT_EMBED},
             lessons(count),
-            enrollments(count),
             tenant_enrollments:enrollments(count)
         `)
     .eq('tenant_id', tenantId)
@@ -84,19 +83,18 @@ export default async function TeacherDashboard() {
   // 2. Fetch other related data in parallel using courseIds
   const [enrollmentsRes, submissionsRes, [profileRes, uiState]] = await Promise.all([
     // Recent activity enrollments
-    courseIds.length > 0
+    courses.some(course => (course.tenant_enrollments?.[0]?.count ?? 0) > 0)
       ? supabase
         .from('enrollments')
         .select(`
                     enrollment_date,
-                    profiles(id, full_name, avatar_url),
-                    courses!inner(title)
+                    user_id, course_id
                 `)
         .in('course_id', courseIds)
         .eq('tenant_id', tenantId)
         .order('enrollment_date', { ascending: false })
         .limit(5)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
 
     // Submissions for these courses
     courseIds.length > 0
@@ -109,8 +107,18 @@ export default async function TeacherDashboard() {
     profileAndUiState,
   ])
 
-  // PostgREST returns objects for these to-one embeds; the untyped client infers arrays
-  const recentEnrollments = (enrollmentsRes.data || []) as unknown as EnrollmentActivity[]
+  // Enrollment user_id references auth.users, not profiles.
+  if (enrollmentsRes.error) throw new Error('Could not load recent enrollments', { cause: enrollmentsRes.error })
+  const recent = enrollmentsRes.data ?? []
+  const { data: students, error: profileError } = recent.length
+    ? await supabase.from('profiles').select('id, full_name, avatar_url').in('id', recent.map(row => row.user_id))
+    : { data: [], error: null }
+  if (profileError) throw new Error('Could not load recent student profiles', { cause: profileError })
+  const recentEnrollments: EnrollmentActivity[] = recent.map(row => ({
+    enrollment_date: row.enrollment_date,
+    profiles: students?.find(student => student.id === row.user_id) ?? null,
+    courses: courses.find(course => course.course_id === row.course_id) ?? null,
+  }))
   const profile = profileRes.data
 
   // Calculate totals
@@ -259,6 +267,7 @@ export default async function TeacherDashboard() {
 
       {/* Getting Started Checklist — shown until dismissed */}
       <OnboardingChecklist
+        prefetch={privatePreview ? false : undefined}
         storageKey={`teacher-${userId}`}
         stateKey={checklistStateKey('teacher')}
         dismissed={isChecklistDismissed(uiState, 'teacher')}
@@ -269,21 +278,21 @@ export default async function TeacherDashboard() {
             id: 'create-course',
             label: t('onboarding.createCourse'),
             description: t('onboarding.createCourseDesc'),
-            href: '/dashboard/teacher/courses/new',
+            href: `${courseBase}/new`,
             completed: totalCourses > 0,
           },
           {
             id: 'add-lesson',
             label: t('onboarding.addLesson'),
             description: t('onboarding.addLessonDesc'),
-            href: courses[0] ? `/dashboard/teacher/courses/${courses[0].course_id}` : '/dashboard/teacher/courses/new',
+            href: courses[0] ? `${courseBase}/${courses[0].course_id}` : `${courseBase}/new`,
             completed: totalLessons > 0,
           },
           {
             id: 'publish-course',
             label: t('onboarding.publishCourse'),
             description: t('onboarding.publishCourseDesc'),
-            href: courses[0] ? `/dashboard/teacher/courses/${courses[0].course_id}/settings` : '/dashboard/teacher/courses/new',
+            href: courses[0] ? `${courseBase}/${courses[0].course_id}/settings` : `${courseBase}/new`,
             completed: courses.some(c => c.status === 'published'),
           },
         ]}
@@ -329,7 +338,7 @@ export default async function TeacherDashboard() {
                         <h4 className="text-sm font-medium group-hover:text-brand-text transition-colors line-clamp-1">{course.title}</h4>
                         <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground mt-0.5">
                           <span className="flex items-center gap-1">
-                            <IconUsers size={11} /> {course.enrollments?.[0]?.count ?? 0}
+                            <IconUsers size={11} /> {course.tenant_enrollments?.[0]?.count ?? 0}
                           </span>
                           <span className="flex items-center gap-1">
                             <IconFileText size={11} /> {t('courses.lessonsCount', { count: course.lessons?.[0]?.count ?? 0 })}
@@ -398,8 +407,8 @@ export default async function TeacherDashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm leading-snug">
                         {t.rich('activity.enrolledIn', {
-                          userName: (chunks) => <span className="font-medium text-foreground">{activity.profiles?.full_name || t('activity.anonymous')}</span>,
-                          courseTitle: (chunks) => <span className="font-medium text-brand-text">{activity.courses?.title}</span>
+                          userName: () => <span className="font-medium text-foreground">{activity.profiles?.full_name || t('activity.anonymous')}</span>,
+                          courseTitle: () => <span className="font-medium text-brand-text">{activity.courses?.title}</span>
                         })}
                       </p>
                       <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">

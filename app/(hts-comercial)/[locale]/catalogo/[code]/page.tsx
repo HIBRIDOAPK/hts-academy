@@ -1,3 +1,4 @@
+import { catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -11,7 +12,8 @@ const contacts = [
   { number: '51921628359', label: 'Segundo contacto' },
 ]
 
-export default async function CatalogProductPage({ params }: {
+export default async function CatalogProductPage({ params, searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
   params: Promise<{ locale: string; code: string }>
 }) {
   const { locale, code } = await params
@@ -19,6 +21,8 @@ export default async function CatalogProductPage({ params }: {
   if (!parsed.success) notFound()
   const [product] = await catalogItems([parsed.data])
   if (!product) notFound()
+  const query = catalogQuery(catalogSearch(await searchParams))
+  const back = '/' + locale + '/catalogo' + (query ? '?' + query : '') + '#' + product.code
   const image = productImage(product.image_path)
   const site = { indoor: 'Interior', outdoor: 'Exterior', both: 'Interior y exterior' }
   const specs = [
@@ -30,7 +34,7 @@ export default async function CatalogProductPage({ params }: {
   ]
   const message = encodeURIComponent('Hola, quisiera cotizar ' + product.brand + ' ' + product.model + ' (' + product.code + ').')
   return <main className={styles.content} data-testid="hts-commercial-product">
-    <Link prefetch={false} className={styles.textLink} href={'/' + locale + '/catalogo'}>← Volver al catálogo</Link>
+    <Link prefetch={false} className={styles.textLink} href={back}>← Volver al catálogo</Link>
     <div className={styles.detail}>
       <div className={styles.detailPhoto}>
         {image ? <Image src={image} alt={product.model} width={480} height={480} priority unoptimized /> : <span>Imagen pendiente</span>}
@@ -46,7 +50,7 @@ export default async function CatalogProductPage({ params }: {
         <div className={styles.actions}>
           {contacts.map(({ number, label }) => <a key={number} className={styles.button} href={'https://wa.me/' + number + '?text=' + message} target="_blank" rel="noopener noreferrer">{label}</a>)}
         </div>
-        <div className={styles.actions}><ComparePicker code={product.code} locale={locale} /><ShareProduct /></div>
+        <div className={styles.actions}><ComparePicker query={query} code={product.code} locale={locale} /><ShareProduct /></div>
         <dl className={styles.specs}>
           {specs.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>

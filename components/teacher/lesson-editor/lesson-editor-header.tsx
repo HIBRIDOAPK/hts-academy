@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +28,7 @@ export function LessonEditorHeader() {
     steps,
   } = useLessonEditor()
   const t = useTranslations('dashboard.teacher.lessonEditor')
+  const locale = useLocale()
   const status = initialData?.status ?? 'draft'
   const router = useRouter()
 
@@ -36,7 +37,7 @@ export function LessonEditorHeader() {
       <div className="flex h-14 items-center justify-between gap-4 px-4 lg:px-6">
         {/* Left: back + breadcrumb */}
         <div className="flex items-center gap-2 min-w-0">
-          <Link href={`/dashboard/teacher/courses/${courseId}`}>
+          <Link prefetch={false} href={`/${locale}/dashboard/teacher/courses/${courseId}`}>
             <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" aria-label={t('backToCourse', { course: courseTitle })}>
               <IconArrowLeft className="h-4 w-4" />
             </Button>

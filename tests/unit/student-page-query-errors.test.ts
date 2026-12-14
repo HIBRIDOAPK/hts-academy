@@ -59,9 +59,9 @@ describe('student data failures remain distinct from empty lists', () => {
 describe.each([{ table: 'exercises', page: ExercisesPage }, { table: 'exams', page: ExamsPage }])('student $table list', ({ table, page }) => {
   it('shows a retryable error instead of an empty list or missing page on query failure', async () => {
     state.failTable = table
-    await expect(page({ params: Promise.resolve({ courseId: '7' }) })).rejects.toThrow(`Unable to load your ${table}`)
+    await expect(page({ params: Promise.resolve({ courseId: '7', locale: 'es' }) })).rejects.toThrow(`Unable to load your ${table}`)
   })
   it('allows a genuine empty list', async () => {
-    await expect(page({ params: Promise.resolve({ courseId: '7' }) })).resolves.toBeTruthy()
+    await expect(page({ params: Promise.resolve({ courseId: '7', locale: 'es' }) })).resolves.toBeTruthy()
   })
 })

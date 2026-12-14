@@ -1,3 +1,5 @@
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
+import { getLocale } from 'next-intl/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
@@ -42,22 +44,21 @@ type EnrichedEnrollment = {
 }
 
 export default async function MyCoursesPage() {
-  const tenantId = await getCurrentTenantId()
+  const preview = isHtsPrivatePreview()
+  const [tenantId, locale, userId] = await Promise.all([getCurrentTenantId(), getLocale(), getCurrentUserId()])
+  const browse = `/${locale}/dashboard/student/browse`
   const supabase = createAdminClient()
 
-  const userId = await getCurrentUserId()
   if (!userId) {
     redirect('/auth/login')
   }
 
-  // Fetch enrollments
-  const { data: enrollments, error } = await supabase
-    .from('enrollments')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('tenant_id', tenantId)
-    .order('enrollment_date', { ascending: false })
-
+  const [{ data: enrollments, error }, { count: certificateCount }] = await Promise.all([
+    supabase.from('enrollments').select('*').eq('user_id', userId)
+      .eq('tenant_id', tenantId).order('enrollment_date', { ascending: false }),
+    supabase.from('certificates').select('*', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('tenant_id', tenantId).is('revoked_at', null),
+  ])
 
   // Enrich enrollments with related data using batch queries (avoids N+1)
   const enrichedEnrollments: (Tables<'enrollments'> & EnrichedEnrollment)[] = []
@@ -67,15 +68,15 @@ export default async function MyCoursesPage() {
 
     // Access is driven by the entitlements model (a course may have several
     // sources). See docs/ENTITLEMENTS_MIGRATION_PLAN.md.
-    const accessMap = await fetchCourseAccessMap(supabase, userId, courseIds)
-
     const [
+      accessMap,
       { data: courses },
       { data: lessons },
       { data: exams },
       { data: lessonCompletions },
       { data: examSubmissions },
     ] = await Promise.all([
+      fetchCourseAccessMap(supabase, userId, courseIds),
       getCoursesByIds(supabase, courseIds, tenantId),
       getLessonsByCourseIds(supabase, courseIds, tenantId),
       getExamsByCourseIds(supabase, courseIds, tenantId),
@@ -162,14 +163,6 @@ export default async function MyCoursesPage() {
     }
   })
 
-  // Fetch certificate count for the banner
-  const { count: certificateCount } = await supabase
-    .from('certificates')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('tenant_id', tenantId)
-    .is('revoked_at', null)
-
   const hasEnrollments = enrichedEnrollments.length > 0
 
   return (
@@ -182,7 +175,7 @@ export default async function MyCoursesPage() {
             : t('startJourney')
         }
         actions={
-          <Link href="/dashboard/student/browse">
+          <Link href={browse} prefetch={preview ? false : undefined}>
             <Button variant="outline" size="sm" className="gap-1.5 h-9 text-xs font-bold">
               <IconSparkles size={14} />
               {t('browseCatalog')}
@@ -202,12 +195,12 @@ export default async function MyCoursesPage() {
             {t('noCoursesDesc')}
           </p>
           <div className="flex gap-3 justify-center">
-            <Link href="/courses">
+            <Link href={preview ? browse : "/courses"} prefetch={preview ? false : undefined}>
               <Button>{t('browseCatalog')}</Button>
             </Link>
-            <Link href="/pricing">
+            {!preview && <Link href="/pricing">
               <Button variant="outline">{t('viewPlans')}</Button>
-            </Link>
+            </Link>}
           </div>
         </div>
       ) : (
@@ -217,7 +210,7 @@ export default async function MyCoursesPage() {
       )}
       {/* Certificates Banner */}
       {(certificateCount ?? 0) > 0 && (
-        <Link href="/dashboard/student/certificates" className="block group">
+        <Link prefetch={preview ? false : undefined} href={`/${locale}/dashboard/student/certificates`} className="block group">
           <div className="relative overflow-hidden rounded-2xl border-2 border-primary/25 bg-brand-tint p-4 sm:px-6 hover:border-primary/40 transition-colors">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
