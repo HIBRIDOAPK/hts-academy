@@ -8,6 +8,7 @@ import {catalogPageSize,priceText,productImage} from '@/lib/hts/commercial-catal
 import {productName,catalogFacets,catalogQuery,catalogSearch,filterCatalog,type CatalogFilters,type IndexedProduct} from '@/lib/hts/catalog-search'
 import styles from './catalog.module.css'
 
+const catalogSort=new Intl.Collator('es',{numeric:true})
 const empty=catalogSearch({})
 const labels={category:'Categoría',type:'Subcategoría',brand:'Marca',resolution:'Resolución',technology:'Tecnología',feature:'Característica',need:'Necesidad',channel:'Canales',capacity:'Almacenamiento',site:'Instalación',q:'Buscar',min:'Desde',max:'Hasta',order:'Orden',currency:'Moneda',page:'Página'}
 const options=['category','type','brand','technology','feature','resolution','channel','capacity','site'] as const
@@ -21,7 +22,7 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
  const input=useRef<HTMLInputElement>(null)
  const all=useMemo(()=>catalogFacets(index),[index])
  const results=useMemo(()=>filterCatalog(index,filters),[index,filters])
- const choices=useMemo(()=>options.map(key=>{
+ const choices=useMemo(()=>options.filter(key=>expanded||(key==='type'&&filters.category)).map(key=>{
    const rows=filters[key]?filterCatalog(index,{...filters,[key]:''}):results
    const values=new Set<string>()
    for(const p of rows){
@@ -29,8 +30,8 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
        key==='site'&&p.site==='both'?['indoor','outdoor']:[p[key]]
      for(const v of list)if(v)values.add(v)
    }
-   return {key,values:[...values].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}))}
- }),[index,filters,results])
+   return {key,values:[...values].sort((a,b)=>catalogSort.compare(a,b))}
+ }),[expanded,index,filters,results])
  const count=results.length
  const pages=Math.max(1,Math.ceil(count/catalogPageSize))
  const page=Math.min(pages,filters.page)
@@ -104,12 +105,12 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
   </div>}</section>
   {!!active.length&&<div className={styles.chips}>{active.map(k=><button key={k} onClick={()=>apply({[k]:empty[k]})}>{labels[k]} · {siteNames[String(filters[k])]||filters[k]} ×</button>)}<button onClick={clear}>Limpiar todo</button></div>}
   <div id="resultados" className={styles.toolbar}><p role="status">{count} {count===1?'equipo':'equipos'} · Precios con IGV</p><CompareLink locale={locale} query={query} className={styles.textLink}/></div>
-  <div className={styles.grid}>{products.map(p=>{
+  <div className={styles.grid}>{products.map((p,i)=>{
     const url=root+'/'+p.code+suffix
     const name=productName(p)
     return <article key={p.code} id={p.code} className={styles.card}>
      <Link prefetch={false} href={url} className={styles.cardLink}>
-      <div className={styles.photo}>{p.image_path?<Image src={productImage(p.image_path)!} alt={name+' '+p.model} width={290} height={190} loading="lazy" unoptimized/>:<span>Imagen pendiente</span>}</div>
+      <div className={styles.photo}>{p.image_path?<Image src={productImage(p.image_path)!} alt={name+' '+p.model} width={290} height={190} loading={i===0?'eager':'lazy'} fetchPriority={i===0?'high':'auto'} unoptimized/>:<span>Imagen pendiente</span>}</div>
       <div className={styles.cardBody}><span className={styles.cardCode}>{p.brand} · {p.code}</span><h2>{name}</h2>
        <p>{[...p.resolutions,...p.tags,...p.technology].slice(0,3).join(' · ')}</p><small>Modelo {p.model}</small></div>
       <div className={styles.cardPrice}><strong>{p.price_usd===null?'Consultar precio':priceText(p.price_usd,'USD')}</strong><small>{p.price_pen===null?'S/ consultar':priceText(p.price_pen,'PEN')}</small></div>

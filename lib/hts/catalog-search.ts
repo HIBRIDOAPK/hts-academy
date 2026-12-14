@@ -57,7 +57,8 @@ export function indexProduct(product: CatalogProduct) {
   if(/\bacusense\b/.test(specs))tags.add('AcuSense')
   if(camera && /\b(vision nocturna|night vision)\b/.test(specs))tags.add('Visión nocturna')
   if(tags.has('Micrófono')||tags.has('Audio bidireccional'))tags.add('Audio')
-  const needs=uses.filter(([,regex])=>regex.test(normalize(recommended||''))).map(([name])=>name)
+  const audience=normalize(recommended||'')
+  const needs=uses.filter(([,regex])=>regex.test(audience)).map(([name])=>name)
   if(site==='both'||site==='outdoor')needs.push('Exterior')
   if(site==='both'||site==='indoor')needs.push('Interior')
   if(tags.has('Audio'))needs.push('Audio')
@@ -129,7 +130,8 @@ export function filterCatalog(index: IndexedProduct[], filters: CatalogFilters) 
 }
 
 export function catalogFacets(rows: IndexedProduct[]) {
-  const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+  const sort = new Intl.Collator('es', { numeric: true })
+  const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort(sort.compare)
   return {
     categories: unique(rows.map(row => row.category)),brands:unique(rows.map(row=>row.brand)),
     technologies: unique(rows.flatMap(row => row.technology)),
