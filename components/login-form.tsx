@@ -100,7 +100,7 @@ export function LoginForm({ className, tenantId, privateTenantId, allowSignup = 
 
       const claims = session?.access_token ? jwtClaims(session.access_token) : null
       const hintedRole = allowSignup ? claims?.user_role : claims?.tenant_role ?? claims?.user_role
-      let privateRole = privateTenantId ? claims?.tenant_role : null
+      let privateRole = privateTenantId && claims?.tenant_id === privateTenantId ? claims.tenant_role : null
       if (privateTenantId && session?.user.id
         && privateRole !== 'student' && privateRole !== 'teacher' && privateRole !== 'admin') {
         // The signed-in browser may read its own membership under RLS. The

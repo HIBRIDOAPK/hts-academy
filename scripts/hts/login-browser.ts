@@ -1,5 +1,6 @@
 // Entry for the anonymous, query-free HTS login asset only. Sessions, callbacks
 // and return URLs always stay on the application router.
+import { jwtClaims } from '../../lib/supabase/session-cookie'
 import { createClient } from '../../lib/supabase/client'
 import { rememberDevice } from '../../lib/hts/session-policy'
 import { htsLoginTarget } from '../../lib/hts/login-target'
@@ -56,9 +57,14 @@ form.addEventListener('submit', async event => {
     if (error || !data.session) throw new Error('login')
     password.value = ''
     // A routing hint only. Every dashboard independently checks the active role.
-    const { data: member } = await db.from('tenant_users').select('role')
-      .eq('user_id', data.user.id).eq('tenant_id', HTS_PREVIEW_TENANT.id).eq('status','active').maybeSingle()
-    location.replace(htsLoginTarget(null, member?.role, locale))
+    const claims = jwtClaims(data.session.access_token)
+    let role = claims?.tenant_id === HTS_PREVIEW_TENANT.id ? claims.tenant_role : null
+    if (role !== 'student' && role !== 'teacher' && role !== 'admin') {
+      const { data: member } = await db.from('tenant_users').select('role')
+        .eq('user_id', data.user.id).eq('tenant_id', HTS_PREVIEW_TENANT.id).eq('status','active').maybeSingle()
+      role = member?.role
+    }
+    location.replace(htsLoginTarget(null, role, locale))
   } catch {
     rememberDevice(false)
     status.textContent = es ? 'No se pudo iniciar sesión. Revisa el correo y la contraseña e inténtalo de nuevo.' :

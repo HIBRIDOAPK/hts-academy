@@ -26,7 +26,7 @@ test.describe('Teacher Course Management', () => {
     // ── 1. Dashboard ──────────────────────────────────────────────────────
 
     test('teacher dashboard loads with welcome message', async ({ page }) => {
-      await expect(page.getByTestId('teacher-dashboard')).toBeVisible()
+      await expect(page.getByTestId('teacher-dashboard').filter({ visible: true })).toBeVisible()
       await expect(page.getByTestId('teacher-welcome')).toBeVisible()
     })
 
@@ -99,7 +99,7 @@ test.describe('Teacher Course Management', () => {
       })
 
       // Dashboard
-      await expect(page.getByTestId('teacher-dashboard')).toBeVisible()
+      await expect(page.getByTestId('teacher-dashboard').filter({ visible: true })).toBeVisible()
       await expect(page.getByTestId('teacher-welcome')).toBeVisible()
 
       // Courses list

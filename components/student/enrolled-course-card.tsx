@@ -49,8 +49,8 @@ export function EnrolledCourseCard({ enrollment, userId, access }: EnrolledCours
     const submissions = exam.exam_submissions?.filter((s: any) => s.student_id === userId) || []
     const attempts: ExamAttempt[] = submissions.map((submission: any) => ({
       submissionId: submission.submission_id,
-      score: submission.exam_scores?.[0]?.score || 0,
-      submittedAt: new Date(submission.submitted_at),
+      score: submission.score ?? submission.exam_scores?.[0]?.score ?? 0,
+      submittedAt: new Date(submission.submission_date ?? submission.submitted_at),
     }))
 
     return {

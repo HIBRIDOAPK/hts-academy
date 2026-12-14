@@ -11,36 +11,12 @@ import Link from 'next/link'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { fetchCourseAccessMap } from '@/lib/services/course-access'
 import type { CourseAccess } from '@/lib/services/enrollment-service'
-import type { Tables } from '@/lib/database.types'
-import {
-  getCoursesByIds,
-  getLessonsByCourseIds,
-  getExamsByCourseIds,
-  getLessonCompletions,
-  getExamSubmissions,
-} from '@lms/core'
-
 const NO_ACCESS: CourseAccess = {
   hasAccess: false,
   accessType: null,
   accessTypes: [],
   isPerpetual: false,
   isExpired: false,
-}
-
-type RowsOf<F extends (...args: never[]) => PromiseLike<{ data: unknown }>> =
-  NonNullable<Awaited<ReturnType<F>>['data']> extends (infer R)[] ? R : never
-
-type EnrichedEnrollment = {
-  access: CourseAccess
-  course: RowsOf<typeof getCoursesByIds> & {
-    lessons: (RowsOf<typeof getLessonsByCourseIds> & {
-      lesson_completions: RowsOf<typeof getLessonCompletions>[]
-    })[]
-    exams: (RowsOf<typeof getExamsByCourseIds> & {
-      exam_submissions: RowsOf<typeof getExamSubmissions>[]
-    })[]
-  }
 }
 
 export default async function MyCoursesPage() {
@@ -53,88 +29,50 @@ export default async function MyCoursesPage() {
     redirect('/auth/login')
   }
 
+  // A single scoped read avoids downloading unrelated attempts and completions.
+  // The embedded filters preserve courses with no progress yet (left joins).
+  type Enrollment = {
+    enrollment_id: number
+    enrollment_date: string | null
+    course_id: number
+    course: {
+      course_id: number
+      title: string
+      description: string | null
+      thumbnail_url: string | null
+      lessons: { id: number; title: string; sequence: number; lesson_completions: { user_id: string }[] }[]
+      exams: { exam_id: number; title: string; sequence: number; exam_submissions: {
+        submission_id: number; student_id: string; score: number | null; submission_date: string | null
+      }[] }[]
+    }
+  }
   const [{ data: enrollments, error }, { count: certificateCount }] = await Promise.all([
-    supabase.from('enrollments').select('*').eq('user_id', userId)
-      .eq('tenant_id', tenantId).order('enrollment_date', { ascending: false }),
-    supabase.from('certificates').select('*', { count: 'exact', head: true })
+    supabase.from('enrollments').select(`
+      enrollment_id, enrollment_date, course_id,
+      course:courses!inner(course_id,title,description,thumbnail_url,
+        lessons(id,title,sequence,lesson_completions(user_id)),
+        exams(exam_id,title,sequence,exam_submissions(submission_id,student_id,score,submission_date))
+      )`)
+      .eq('user_id', userId).eq('tenant_id', tenantId)
+      .eq('course.tenant_id', tenantId).eq('course.status', 'published')
+      .eq('course.lessons.tenant_id', tenantId)
+      .eq('course.lessons.lesson_completions.user_id', userId)
+      .eq('course.exams.tenant_id', tenantId)
+      .eq('course.exams.exam_submissions.student_id', userId)
+      .eq('course.exams.exam_submissions.tenant_id', tenantId)
+      .order('enrollment_date', { ascending: false }).returns<Enrollment[]>(),
+    supabase.from('certificates').select('user_id', { count: 'exact', head: true })
       .eq('user_id', userId).eq('tenant_id', tenantId).is('revoked_at', null),
   ])
 
-  // Enrich enrollments with related data using batch queries (avoids N+1)
-  const enrichedEnrollments: (Tables<'enrollments'> & EnrichedEnrollment)[] = []
-
-  if (enrollments && enrollments.length > 0) {
-    const courseIds = enrollments.map(e => e.course_id)
-
-    // Access is driven by the entitlements model (a course may have several
-    // sources). See docs/ENTITLEMENTS_MIGRATION_PLAN.md.
-    const [
-      accessMap,
-      { data: courses },
-      { data: lessons },
-      { data: exams },
-      { data: lessonCompletions },
-      { data: examSubmissions },
-    ] = await Promise.all([
-      fetchCourseAccessMap(supabase, userId, courseIds),
-      getCoursesByIds(supabase, courseIds, tenantId),
-      getLessonsByCourseIds(supabase, courseIds, tenantId),
-      getExamsByCourseIds(supabase, courseIds, tenantId),
-      getLessonCompletions(supabase, userId),
-      getExamSubmissions(supabase, userId, tenantId),
-    ])
-
-    // Build lookup maps
-    const courseMap = new Map((courses || []).map(c => [c.course_id, c]))
-    const lessonsByCourse = new Map<number, typeof lessons>()
-    for (const l of lessons || []) {
-      const arr = lessonsByCourse.get(l.course_id) || []
-      arr.push(l)
-      lessonsByCourse.set(l.course_id, arr)
-    }
-    const examsByCourse = new Map<number, typeof exams>()
-    for (const e of exams || []) {
-      const arr = examsByCourse.get(e.course_id) || []
-      arr.push(e)
-      examsByCourse.set(e.course_id, arr)
-    }
-    const completionsByLessonId = new Map<number, typeof lessonCompletions>()
-    for (const lc of lessonCompletions || []) {
-      const arr = completionsByLessonId.get(lc.lesson_id) || []
-      arr.push(lc)
-      completionsByLessonId.set(lc.lesson_id, arr)
-    }
-    const submissionsByExamId = new Map<number, typeof examSubmissions>()
-    for (const es of examSubmissions || []) {
-      const arr = submissionsByExamId.get(es.exam_id) || []
-      arr.push(es)
-      submissionsByExamId.set(es.exam_id, arr)
-    }
-    // Assemble enriched enrollments
-    for (const enrollment of enrollments) {
-      const course = courseMap.get(enrollment.course_id)
-      if (!course || course.status !== 'published') continue
-
-      const courseLessons = lessonsByCourse.get(course.course_id) || []
-      const courseExams = examsByCourse.get(course.course_id) || []
-
-      enrichedEnrollments.push({
-        ...enrollment,
-        access: accessMap.get(enrollment.course_id) ?? NO_ACCESS,
-        course: {
-          ...course,
-          lessons: courseLessons.map(lesson => ({
-            ...lesson,
-            lesson_completions: completionsByLessonId.get(lesson.id)?.filter(lc => lc.lesson_id === lesson.id) || []
-          })),
-          exams: courseExams.map(exam => ({
-            ...exam,
-            exam_submissions: submissionsByExamId.get(exam.exam_id)?.filter(es => es.exam_id === exam.exam_id) || []
-          }))
-        },
-      })
-    }
-  }
+  const rows = enrollments ?? []
+  const accessMap = rows.length
+    ? await fetchCourseAccessMap(supabase, userId, rows.map(row => row.course_id))
+    : new Map<number, CourseAccess>()
+  const enrichedEnrollments = rows.map(row => ({
+    ...row,
+    access: accessMap.get(row.course_id) ?? NO_ACCESS,
+  }))
 
   const t = await getTranslations('dashboard.student.courses')
 

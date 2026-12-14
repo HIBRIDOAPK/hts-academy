@@ -83,7 +83,7 @@ test('private preview: mobile student and teacher role boundaries', async ({ bro
     await page.locator('input[type=password]').fill('password123')
     await page.locator('button[type=submit]').click()
     await expect(page).toHaveURL(/\/dashboard\/teacher\/?$/, { timeout: 30000 })
-    await expect(page.getByTestId('teacher-dashboard')).toBeVisible()
+    await expect(page.getByTestId('teacher-dashboard').filter({ visible: true })).toBeVisible()
     await page.screenshot({ path: info.outputPath('07-teacher-dashboard.png'), fullPage: true })
     await page.goto(base + '/es/dashboard/teacher/courses')
     await expect(page).toHaveURL(/\/dashboard\/teacher\/courses\/?$/)
