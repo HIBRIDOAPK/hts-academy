@@ -113,7 +113,10 @@ test.describe.serial('Plan limits enforced by the database (#658)', () => {
     const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } })
     const { data, error } = await anon.rpc('get_tenant_plan_usage', { _tenant_id: DEFAULT_TENANT })
     expect(data).toBeNull()
-    expect(error?.message).toContain('authentication required')
+    // 20261130150249 revoked anon EXECUTE. Reject at the privilege boundary,
+    // before the function can run its own authentication check.
+    expect(error?.code).toBe('42501')
+    expect(error?.message).toBe('permission denied for function get_tenant_plan_usage')
   })
 
   test('admin restore at the limit shows the upgrade message, and succeeds once a slot is free', async ({ page, isMobile }) => {
