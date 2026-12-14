@@ -54,7 +54,7 @@ export const priceText = (amount: number, currency: typeof catalogCurrencies[num
   new Intl.NumberFormat('es-PE', { style: 'currency', currency }).format(amount)
 
 export function productImage(imagePath: string | null) {
-  return imagePath ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${catalogBucket}/${encodeURIComponent(imagePath)}` : null
+  return imagePath ? '/api/hts/catalog-image/' + encodeURIComponent(imagePath) : null
 }
 
 export function parseCatalogCsv(source: string) {

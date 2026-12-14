@@ -1,3 +1,4 @@
+import {Quote} from '@/components/hts/commercial-controls'
 import Form from 'next/form'
 import { catalogQuery, catalogSearch } from '@/lib/hts/catalog-search'
 import Image from 'next/image'
@@ -37,11 +38,13 @@ export default async function ComparePage({ params, searchParams }: {
   return <main className={styles.content} data-testid="hts-commercial-compare">
     <Link prefetch={false} className={styles.textLink} href={href + suffix}>← Volver al catálogo</Link>
     <h1 className={styles.compareTitle}>Comparar equipos</h1>
-    <Form prefetch={false} key={codes.join()} action={href + '/comparar'} className={styles.filters}>
+    <details className={styles.chips}><summary>Comparar por código</summary><Form prefetch={false} key={codes.join()} action={href + '/comparar'} className={styles.filters}>
       {Array.from(new URLSearchParams(query), ([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       {[0, 1, 2].map(index => <label key={index}>Código del equipo {index + 1}<input name="equipos" defaultValue={codes[index] ?? ''} placeholder="HT-001" maxLength={40} /></label>)}
       <button className={styles.button}>Comparar</button>
-    </Form>
+    </Form></details>
+    {!products.length&&<p>Selecciona hasta tres equipos desde el catálogo para compararlos aquí.</p>}
+    {!!products.length&&<Quote locale={locale} items={products.map(p=>({name:p.subcategory||p.category,brand:p.brand,code:p.code,model:p.model}))}/>}
     {(products.length < codes.length || raw.some(value => value.trim() && !productCode.safeParse(value).success)) && <p className={styles.compareTitle} role="status">Hay códigos que no corresponden a equipos publicados.</p>}
     {products.length > 0 && <div className={styles.table} tabIndex={0} role="region" aria-label="Comparación de equipos">
       <table>

@@ -70,3 +70,48 @@
 .filterActions button.textLink,.pagination button { border:0; background:transparent; text-decoration:underline; color:var(--navy); min-height:2.6rem; }
 .filters label { min-width:0; }
 @media (max-width:700px) { .filters :is(input,select) { font-size:1rem; } }
+
+
+.header nav,.heading,.search,.chips,.explore>div,.cardTools,.catalog :global(.hts-quote) {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.header nav{font-size:.89rem;gap:1rem}
+.header nav a,.footer a,.cardTools a,.cardTools button,.chips :is(button,a),.explore button,.search button,.catalog :global(.hts-quote) a,.chips summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+.header nav a:hover,.footer a:hover{text-decoration:underline}
+.glass{width:44px;border-radius:50%;background:#ffffff15;color:white}
+.heading,.cardTools{justify-content:space-between}
+.heading{margin-bottom:1rem}
+.heading h1{font-size:clamp(1.45rem,3.1vw,2.4rem)}
+.explore,.search,.chips{margin:1rem 0}
+.explore h2{font-size:.92rem;margin:.8rem 0 .45rem}
+.explore select,.search input,.catalog :global(.hts-quote) input{padding:.62rem;border:1px solid #a9bac7;border-radius:.4rem;min-height:44px;max-width:100%;color:var(--navy);background:white}
+.explore label{display:block;margin-top:.8rem}
+.explore button,.chips :is(button,a),.search button,.cardTools button,.cardTools a{padding:.5rem .85rem;background:white;color:var(--navy);border:1px solid #bbcbd6;border-radius:.5rem;font-size:.86rem;font-weight:600;overflow-wrap:anywhere}
+.explore button{text-transform:capitalize}
+.catalog button[aria-pressed=true],.catalog button:hover:not(:disabled),.cardTools a{background:var(--navy);color:white;box-shadow:inset 0 -3px var(--gold)}
+.catalog button:disabled{cursor:not-allowed;opacity:.6}
+.catalog .search input{flex:1;min-width:7rem;width:100%;font-size:1rem}
+.suggest{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.45rem}
+.view{font-size:.82rem;color:#25496a;padding:0 1rem .6rem;text-decoration:underline}
+.cardTools{padding:.65rem;border-top:1px solid var(--line)}
+.cardTools>*{flex:1;padding-inline:.38rem!important}
+.cardBody,.cardPrice,.cardTools,.cardBody small{overflow-wrap:anywhere;min-width:0}
+.catalog :global(.hts-quote){margin-block:1rem}
+.catalog :global(.hts-quote) input{width:5rem;margin-inline:.5rem}
+.catalog :global(.hts-quote) a{background:var(--navy);color:white;padding:.6rem .9rem;border-radius:.4rem}
+.specDescription h2{font-size:1.2rem;margin-bottom:.5rem}
+.specDescription p{margin-block:.5rem 1rem}
+@media(max-width:700px){
+.header{gap:.35rem;padding:.75rem 1rem}
+.header nav{width:100%;gap:.35rem .7rem;justify-content:space-between;font-size:.82rem}
+.header nav .academy{order:2;flex:1 1 100%}
+.glass{order:1}
+.heading{gap:.7rem}
+.heading .button{font-size:.78rem;padding:.55rem}
+.explore button{font-size:.8rem;padding:.4rem .56rem}
+.explore>div{gap:.35rem}
+.cardTools{gap:.4rem;padding:.5rem}
+.cardTools>*{font-size:.78rem;flex-basis:100%}
+.cardBody h2{font-size:.9rem}
+.cardBody{padding:.65rem}
+.view{padding-left:.65rem}
+.toolbar{gap:.5rem}
+}

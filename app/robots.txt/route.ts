@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic'
  * proxy.ts passes /robots.txt through without intl/auth handling.
  */
 export function GET(request: NextRequest) {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') return new NextResponse('User-agent: *\nDisallow: /\n', {headers:{'Content-Type':'text/plain'}})
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? 'localhost:3000'
   const isLocal = host.includes('localhost') || host.includes('lvh.me') || host.includes('127.0.0.1')
   const proto = request.headers.get('x-forwarded-proto') ?? (isLocal ? 'http' : 'https')

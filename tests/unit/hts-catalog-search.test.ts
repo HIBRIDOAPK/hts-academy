@@ -36,3 +36,18 @@ describe('HTS catalog search', () => {
     expect(catalogQuery(catalogSearch({}))).toBe('')
   })
 })
+
+
+describe('HTS plain-language catalog discovery',()=>{
+ const home=indexProduct({...camera,technology:['Wi-Fi'],recommended:'Hogares, tiendas y oficinas'})
+ const other=indexProduct({...camera,code:'HT-003',features:[],description:'2 MP sin IR',site:'indoor'})
+ it.each(['Cámara para mi casa','CAMRA CON AUDIO','cámaras wifi','cámara que gira','cámara de noche','cámara para negocio','cámara 4 MP','ax01'])('understands %s',q=>{
+   expect(filterCatalog([home],catalogSearch({q}))).toEqual([home])
+ })
+ it.each(['cámara sin internet','cámara con audio','cámara exterior','cámara de noche','cámara para casa','4 MP'])('does not invent %s',q=>{
+   expect(filterCatalog([other],catalogSearch({q}))).toEqual([])
+ })
+ it('limits filters to matching verified rows',()=>{
+   expect(filterCatalog([home,other],catalogSearch({need:'Hogar',brand:'Ejemplo',feature:'Audio'}))).toEqual([home])
+ })
+})

@@ -27,6 +27,7 @@ const STATIC_PATHS = [
  * proxy.ts passes /sitemap.xml through with the x-tenant-id header set.
  */
 export async function GET(request: NextRequest) {
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true') return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>', {headers:{'Content-Type':'application/xml'}})
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? 'localhost:3000'
   const isLocal = host.includes('localhost') || host.includes('lvh.me') || host.includes('127.0.0.1')
   const proto = request.headers.get('x-forwarded-proto') ?? (isLocal ? 'http' : 'https')
