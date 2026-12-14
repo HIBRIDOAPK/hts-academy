@@ -102,6 +102,9 @@ export default async function ManageCatalog({ params, searchParams }: {
           <label className="block">Tecnologías separadas por |<input className={fieldClass} name="technology" maxLength={551} defaultValue={product?.technology.join(' | ') ?? ''} /></label>
           <label className="block">Características separadas por |<input className={fieldClass} name="features" maxLength={735} defaultValue={product?.features.join(' | ') ?? ''} /></label>
           <label className="block">Descripción y especificaciones<textarea className={fieldClass} name="description" rows={6} maxLength={8000} defaultValue={product?.description ?? ''} /></label>
+          {product?.image_path && (preview
+            ? <Image unoptimized src={preview} width={240} height={160} className="object-contain" alt={'Vista privada de ' + product.code} />
+            : <p role="status">No se pudo cargar la vista previa privada.</p>)}
           <label className="block">Imagen WebP (hasta 256 KiB)<input className={fieldClass} type="file" name="image" accept="image/webp" /></label>
           <label className="flex gap-2"><input type="checkbox" name="published" defaultChecked={product?.published ?? false} /> Publicado</label>
           <button className={buttonClass}>Guardar equipo</button>

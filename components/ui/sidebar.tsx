@@ -258,6 +258,9 @@ function SidebarTrigger({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar } = useSidebar()
+  // A streamed document can finish before React binds the first tap.
+  const [interactive, setInteractive] = React.useState(false)
+  React.useEffect(() => setInteractive(true), [])
 
   return (
     <Button
@@ -271,6 +274,7 @@ function SidebarTrigger({
         toggleSidebar()
       }}
       {...props}
+      disabled={!interactive || props.disabled}
     >
       <SidebarIcon />
       <span className="sr-only">Toggle Sidebar</span>
