@@ -14,7 +14,7 @@ import { IconRocket, IconSparkles, IconCircleCheck, IconExternalLink } from '@ta
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/components/dashboard/page-shell'
 import Link from 'next/link'
-import { getCurrentTenantId, getSessionUser } from '@/lib/supabase/tenant'
+import { getCurrentTenantId, getCurrentUserId, getSessionUser } from '@/lib/supabase/tenant'
 import { OnboardingChecklist } from '@/components/shared/onboarding-checklist'
 import { StudentDashboardTour } from '@/components/tours/student-dashboard-tour'
 import { getUiState } from '@/lib/supabase/ui-state'
@@ -73,7 +73,10 @@ async function getData(userId: string, tenantId: string) {
       .order('submission_date', { ascending: false })
       .limit(5),
 
-    supabase.from('lesson_completions').select('lesson_id', { count: 'exact', head: true }).eq('user_id', userId),
+    preview
+      ? supabase.from('lesson_completions').select('lesson_id, lessons!inner(tenant_id)', { count: 'exact', head: true })
+        .eq('user_id', userId).eq('lessons.tenant_id', tenantId)
+      : supabase.from('lesson_completions').select('lesson_id', { count: 'exact', head: true }).eq('user_id', userId),
 
     preview ? allowedCourses.then(async ids => ids.size
       ? upcoming(await createSessionClient()).eq('status', 'published').eq('course.status', 'published')
@@ -126,8 +129,8 @@ async function getData(userId: string, tenantId: string) {
 }
 
 export default async function StudentDashboard() {
-  const [tenantId, user] = await Promise.all([getCurrentTenantId(), getSessionUser()])
-  if (!user) {
+  const [tenantId, user, verifiedId] = await Promise.all([getCurrentTenantId(), getSessionUser(), getCurrentUserId()])
+  if (!user || (isHtsPrivatePreview() && verifiedId !== user.id)) {
     redirect('/auth/login')
   }
 
@@ -213,7 +216,7 @@ export default async function StudentDashboard() {
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {coursesCompleted.slice(0, 4).map((course) => (
-                    <Link prefetch={preview ? false : undefined} key={course.course_id} href={`/dashboard/student/courses/${withSlug(course.course_id, course.title)}`}>
+                    <Link prefetch={preview ? false : undefined} key={course.course_id} href={`/${locale}/dashboard/student/courses/${withSlug(course.course_id, course.title)}`}>
                       <div className="bg-card border border-border rounded-xl p-3.5 sm:p-4 hover:border-success/30 active:border-success/30 transition-colors group">
                         <h3 className="text-sm font-bold truncate group-hover:text-brand-text transition-colors">{course.title}</h3>
                         <p className="text-xs text-success font-medium mt-1">
@@ -239,7 +242,7 @@ export default async function StudentDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">
                     {t('activeSubscriptionDesc')}
                   </p>
-                  <Link href="/dashboard/student/browse" prefetch={preview ? false : undefined}>
+                  <Link href={`/${locale}/dashboard/student/browse`} prefetch={preview ? false : undefined}>
                     <Button>{t('browseAndEnroll')}</Button>
                   </Link>
                 </div>

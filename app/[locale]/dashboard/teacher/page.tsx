@@ -18,7 +18,6 @@ import {
   IconArrowRight,
   IconBolt
 } from '@tabler/icons-react'
-import * as motion from 'motion/react-client'
 import { PageShell, PageHeader } from '@/components/dashboard/page-shell'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { Suspense } from 'react'
@@ -318,12 +317,9 @@ export default async function TeacherDashboard() {
           <CardContent>
             <div className="space-y-1">
               {courses.length > 0 ? (
-                courses.map((course, idx) => (
-                  <motion.div
+                courses.map(course => (
+                  <div
                     key={course.course_id}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * idx, duration: 0.25 }}
                     className="group relative flex items-center justify-between rounded-lg px-3 py-3 transition-colors hover:bg-muted/50"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -364,7 +360,7 @@ export default async function TeacherDashboard() {
                         </Button>
                       </Link>
                     </div>
-                  </motion.div>
+                  </div>
                 ))
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -406,9 +402,9 @@ export default async function TeacherDashboard() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm leading-snug">
-                        {t.rich('activity.enrolledIn', {
-                          userName: () => <span className="font-medium text-foreground">{activity.profiles?.full_name || t('activity.anonymous')}</span>,
-                          courseTitle: () => <span className="font-medium text-brand-text">{activity.courses?.title}</span>
+                        {t('activity.enrolledIn', {
+                          userName: activity.profiles?.full_name || t('activity.anonymous'),
+                          courseTitle: activity.courses?.title || ''
                         })}
                       </p>
                       <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">

@@ -106,9 +106,17 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
     redirect('/auth/login')
   }
 
+  const htsPreview = isHtsPrivatePreview()
+  const fields = 'course_id, title, status, author_id'
+  const readCourse = htsPreview
+    ? supabase.from('courses')
+      .select('course_id, title, status, author_id, assigned:course_teacher_assignments!course_teacher_assignments_course_id_fkey(teacher_id)')
+      .eq('assigned.tenant_id', tenantId)
+      .eq('assigned.teacher_id', userId)
+      .eq('assigned.status', 'active')
+    : supabase.from('courses').select(fields)
   const [{ data: course, error: courseError }, role] = await Promise.all([
-    supabase.from('courses')
-      .select('course_id, title, status, author_id')
+    readCourse
       .eq('course_id', parseInt(courseId))
       .eq('tenant_id', tenantId)
       .single(),
@@ -141,7 +149,11 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // the tenant (#690) — the same rule the settings page and the lesson
   // server actions (`verifyCourseOwnership`) already apply.
   const isOwner = course.author_id === userId
-  const isManager = await canManageCourse({
+  const assigned = 'assigned' in course && Array.isArray(course.assigned)
+    && course.assigned.some(row => row.teacher_id === userId)
+  const isManager = htsPreview
+    ? role === 'admin' || (role === 'teacher' && (isOwner || assigned))
+    : await canManageCourse({
     courseId: course.course_id,
     tenantId,
     userId,
@@ -174,7 +186,6 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // Course community (#868): started here, awaited after the batch below.
   // The welcome offer is for the author of a published course, not for an
   // admin browsing someone else's; the feed count is only read when it could show.
-  const htsPreview = isHtsPrivatePreview()
   const coursePath = `${htsPreview ? `/${locale}` : ''}/dashboard/teacher/courses/${courseId}`
   const prefetchCourseLinks = htsPreview ? false : undefined
   const communityEnabledP = htsPreview ? Promise.resolve(false) : isCommunityEnabled(tenantId)
@@ -258,65 +269,72 @@ export default async function CourseManagementPage({ params, searchParams }: Pag
   // Fetch profiles for enrolled users (no FK between enrollments and profiles).
   // Filter nulls + dedupe: a null id makes PostgREST reject the whole .in() query.
   const enrolledUserIds = [...new Set(rawEnrollments.map((e) => e.user_id).filter(Boolean))]
-  const enrollmentProfiles = await fetchAllRowsIn('profiles', enrolledUserIds, (chunk, from, to) =>
-    supabase
-      .from('profiles')
-      .select('id, full_name, avatar_url', { count: 'exact' })
-      .in('id', chunk)
-      .order('id')
-      .range(from, to)
-  )
-  const profilesMap = new Map(enrollmentProfiles.map((p) => [p.id, p]))
+  // Both reads use the same already-authorized roster. Neither depends on the other.
+  const [enrollments, { progressReport, publishedLessons, standaloneExercises, publishedExams }] = await Promise.all([
+    (async () => {
+      const enrollmentProfiles = await fetchAllRowsIn('profiles', enrolledUserIds, (chunk, from, to) =>
+        supabase
+          .from('profiles')
+          .select('id, full_name, avatar_url', { count: 'exact' })
+          .in('id', chunk)
+          .order('id')
+          .range(from, to)
+      )
+      const profilesMap = new Map(enrollmentProfiles.map((p) => [p.id, p]))
 
-  // The email/password sign-up form never collects a name (only Google gives one),
-  // so handle_new_user() leaves profiles.full_name NULL and every row rendered
-  // "Unknown Student". Fall back to the auth email — profiles has no email column,
-  // so it only comes from the admin API, one call per user (chunked to spare GoTrue).
-  const namelessIds = enrolledUserIds.filter((id) => !profilesMap.get(id)?.full_name)
-  const emailMap = new Map<string, string>()
-  if (namelessIds.length > 0) {
-    const adminClient = createAdminClient()
-    for (let i = 0; i < namelessIds.length; i += 20) {
-      const chunk = namelessIds.slice(i, i + 20)
-      const results = await Promise.all(chunk.map((id) => adminClient.auth.admin.getUserById(id)))
-      results.forEach((r, j) => {
-        if (r.data?.user?.email) emailMap.set(chunk[j], r.data.user.email)
+      // The email/password sign-up form never collects a name (only Google gives one),
+      // so handle_new_user() leaves profiles.full_name NULL and every row rendered
+      // "Unknown Student". Fall back to the auth email — profiles has no email column,
+      // so it only comes from the admin API, one call per user (chunked to spare GoTrue).
+      const namelessIds = enrolledUserIds.filter((id) => !profilesMap.get(id)?.full_name)
+      const emailMap = new Map<string, string>()
+      if (namelessIds.length > 0) {
+        const adminClient = createAdminClient()
+        for (let i = 0; i < namelessIds.length; i += 20) {
+          const chunk = namelessIds.slice(i, i + 20)
+          const results = await Promise.all(chunk.map((id) => adminClient.auth.admin.getUserById(id)))
+          results.forEach((r, j) => {
+            if (r.data?.user?.email) emailMap.set(chunk[j], r.data.user.email)
+          })
+        }
+      }
+
+      return rawEnrollments.map((e) => ({
+        ...e,
+        profiles: profilesMap.get(e.user_id) || null,
+        email: emailMap.get(e.user_id) || null,
+      }))
+    })(),
+    (async () => {
+      // Per-student progress (#647). Only what the student can actually complete
+      // counts: published lessons/exams, and exercises that are not embedded as a
+      // lesson checkpoint (those are done inside the lesson flow). This keeps the
+      // teacher's percentage identical to the one on the student's course page.
+      const publishedLessons: CourseItem[] = lessons
+        .filter((l) => l.status === 'published')
+        .map((l) => ({ id: l.id, title: l.title ?? '', sequence: l.sequence }))
+      const publishedExams: CourseItem[] = exams
+        .filter((e) => e.status === 'published')
+        .map((e) => ({ id: e.exam_id, title: e.title, sequence: e.sequence }))
+      const publishedExercises = exercises.filter((e) => e.status === 'published')
+      const checkpointExerciseIds = enrolledUserIds.length > 0 ? await getCheckpointLinkedExerciseIds(supabase, {
+        tenantId,
+        exerciseIds: publishedExercises.map((e) => e.id),
+      }) : new Set<number>()
+      const standaloneExercises: CourseItem[] = publishedExercises
+        .filter((e) => !checkpointExerciseIds.has(e.id))
+        .map((e) => ({ id: e.id, title: e.title, sequence: null }))
+      const progressReport = await getCourseProgressReport(supabase, {
+        courseId: parseInt(courseId),
+        tenantId,
+        userIds: enrolledUserIds,
+        lessons: publishedLessons,
+        exercises: standaloneExercises,
+        exams: publishedExams,
       })
-    }
-  }
-
-  const enrollments = rawEnrollments.map((e) => ({
-    ...e,
-    profiles: profilesMap.get(e.user_id) || null,
-    email: emailMap.get(e.user_id) || null,
-  }))
-
-  // Per-student progress (#647). Only what the student can actually complete
-  // counts: published lessons/exams, and exercises that are not embedded as a
-  // lesson checkpoint (those are done inside the lesson flow). This keeps the
-  // teacher's percentage identical to the one on the student's course page.
-  const publishedLessons: CourseItem[] = lessons
-    .filter((l) => l.status === 'published')
-    .map((l) => ({ id: l.id, title: l.title ?? '', sequence: l.sequence }))
-  const publishedExams: CourseItem[] = exams
-    .filter((e) => e.status === 'published')
-    .map((e) => ({ id: e.exam_id, title: e.title, sequence: e.sequence }))
-  const publishedExercises = exercises.filter((e) => e.status === 'published')
-  const checkpointExerciseIds = enrolledUserIds.length > 0 ? await getCheckpointLinkedExerciseIds(supabase, {
-    tenantId,
-    exerciseIds: publishedExercises.map((e) => e.id),
-  }) : new Set<number>()
-  const standaloneExercises: CourseItem[] = publishedExercises
-    .filter((e) => !checkpointExerciseIds.has(e.id))
-    .map((e) => ({ id: e.id, title: e.title, sequence: null }))
-  const progressReport = await getCourseProgressReport(supabase, {
-    courseId: parseInt(courseId),
-    tenantId,
-    userIds: enrolledUserIds,
-    lessons: publishedLessons,
-    exercises: standaloneExercises,
-    exams: publishedExams,
-  })
+      return { progressReport, publishedLessons, standaloneExercises, publishedExams }
+    })(),
+  ])
 
   return (
     <div className="flex-1">
