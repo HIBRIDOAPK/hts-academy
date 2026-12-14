@@ -49,10 +49,19 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
    }
    trigger?.addEventListener('click',open)
    window.addEventListener('popstate',restore)
+   // A restored route can mount after popstate, with the original server
+   // props even though the browser has moved to another page of results.
+   let mounted=true
+   queueMicrotask(()=>{
+     if(mounted&&location.pathname===root){
+       const current=catalogSearch(Object.fromEntries(new URLSearchParams(location.search)))
+       if(catalogQuery(current)!==catalogQuery(initial))restore()
+     }
+   })
    const id=location.hash.slice(1)
    if(id&&index.some(p=>p.code===id))requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:'center'}))
-   return ()=>{trigger?.removeEventListener('click',open);window.removeEventListener('popstate',restore)}
- },[index])
+   return ()=>{mounted=false;trigger?.removeEventListener('click',open);window.removeEventListener('popstate',restore)}
+ },[index,initial,root])
  useEffect(()=>{if(searching)input.current?.focus()},[searching])
  function apply(patch:Partial<CatalogFilters>,replace=false){
    const next={...filters,page:1,...patch}
