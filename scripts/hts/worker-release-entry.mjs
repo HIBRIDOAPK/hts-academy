@@ -1,6 +1,6 @@
 import { commercialDocument } from './commercial-document.mjs'
 import commercialConfig from './commercial-config.mjs'
-import { anonymousLoginAsset } from './anonymous-login-asset.mjs'
+import { anonymousLoginAsset, signedOutDashboard } from './anonymous-login-asset.mjs'
 
 const host = 'hts-academy-preview.megamarket-offcial.workers.dev'
 const worker = 'hts-academy-preview'
@@ -13,6 +13,10 @@ export default {
     // Access authenticates isolated Version URLs before this handler. Its
     // cookie alone does not represent an HTS application session.
     const protectedVersionHost = /^[a-f0-9]{8}-hts-academy-preview\.megamarket-offcial\.workers\.dev$/.test(url.hostname)
+    if (url.hostname === host && env.HTS_PRIVATE_PREVIEW === 'true') {
+      const redirect = signedOutDashboard(request, url)
+      if (redirect) return redirect
+    }
     const loginAsset = url.hostname === host || protectedVersionHost
       ? anonymousLoginAsset(request, url, protectedVersionHost) : null
     if (loginAsset) {

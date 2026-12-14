@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anonymousLoginAsset } from '../../scripts/hts/anonymous-login-asset.mjs'
+import { anonymousLoginAsset, signedOutDashboard } from '../../scripts/hts/anonymous-login-asset.mjs'
 
 function select(path: string, init?: RequestInit) {
   const url = new URL(path, 'https://hts-academy-preview.megamarket-offcial.workers.dev')
@@ -30,5 +30,31 @@ describe('HTS public login assets', () => {
     expect(anonymousLoginAsset(new Request(url, {
       headers: { ...headers, cookie: headers.cookie + '; sb-project-auth-token=opaque' },
     }), url, true)).toBeNull()
+  })
+})
+
+describe('signed-out dashboard entry', () => {
+  const base = 'https://hts-academy-preview.megamarket-offcial.workers.dev'
+  function check(path: string, headers = {}, method = 'GET') {
+    const url = new URL(path, base)
+    return signedOutDashboard(new Request(url, { method, headers: {accept: 'text/html', ...headers} }), url)
+  }
+  it.each(['admin', 'teacher', 'student'])('returns a fixed local sign-in for %s', role => {
+    const response = check('/es/dashboard/' + role)
+    expect(response?.status).toBe(307)
+    expect(response?.headers.get('cache-control')).toBe('private, no-store')
+    const destination = new URL(response!.headers.get('location')!)
+    expect(destination.origin + destination.pathname).toBe(base + '/es/auth/login')
+    expect(destination.searchParams.get('redirectTo')).toBe('/dashboard/' + role)
+  })
+  it('keeps active or ambiguous requests on the normal path', () => {
+    const path = '/es/dashboard/student'
+    for (const name of ['cookie','authorization','rsc','next-action','next-router-state-tree','cf-access-jwt-assertion']) {
+      expect(check(path, {[name]:'value'})).toBeNull()
+    }
+    expect(check(path + '?next=elsewhere')).toBeNull()
+    expect(check(path + '/courses')).toBeNull()
+    expect(check(path, {}, 'POST')).toBeNull()
+    expect(check(path, {accept:'application/json'})).toBeNull()
   })
 })
