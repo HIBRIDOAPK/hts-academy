@@ -1,3 +1,4 @@
+import {isChecklistDismissed,isTourCompleted,areToursEnabled} from '../../ui-state-keys'
 import {sessionToken} from './session'
 import {accessGranted} from './cloudflare'
 
@@ -30,33 +31,24 @@ export async function authorize(r:Request,env:Bindings,role:Role){
   if(role==='admin'&&!await accessGranted(r,env.ACCESS_ISSUER,env.ACCESS_AUD))return fail(403)
   const token=sessionToken(r,env.SUPABASE_URL)
   if(!token)return fail(401)
-  const request=(path:string,count=false)=>fetch(env.SUPABASE_URL+'/rest/v1/'+path,{
-    method:count?'HEAD':'GET',redirect:'manual',signal:AbortSignal.timeout(5000),
-    headers:{apikey:env.PUBLIC_KEY,Authorization:'Bearer '+token,'Cache-Control':'no-store',...(count?{Prefer:'count=exact'}:{})}
-  })
-  async function rows<T>(path:string):Promise<T[]>{
-    const result=await request(path)
-    if(!result.ok)throw Error('read')
-    const data=await result.json()
-    if(!Array.isArray(data))throw Error('shape')
-    return data as T[]
-  }
-  async function count(path:string){
-    const res=await request(path,true)
-    const n=res.headers.get('content-range')?.split('/')[1]
-    if(!res.ok||!n||!/^\d+$/.test(n))throw Error('count')
-    return Number(n)
-  }
+
   try{
-    // PostgREST verifies the bearer. The RPC joins the JWT session to the live Auth record.
-    const result=await request('rpc/hts_current_session')
-    if(!result.ok)return fail(result.status===401?401:503)
-    const identities=await result.json() as Identity[]
-    if(!Array.isArray(identities)||identities.length!==1)return fail(403)
-    const user=identities[0]
+    // Supabase checks the JWT. Session, membership and RLS projections share one statement.
+    const url=env.SUPABASE_URL+'/rest/v1/rpc/hts_dashboard_snapshot?p_tenant='+env.TENANT_ID+'&p_role='+role
+    const res=await fetch(url,{headers:{apikey:env.PUBLIC_KEY,Authorization:'Bearer '+token,'Cache-Control':'no-store'},
+      redirect:'manual',signal:AbortSignal.timeout(5000)})
+    if(!res.ok)return fail(res.status===401?401:503)
+    const rows=await res.json() as {viewer:Identity,payload:Record<string,unknown>|null}[]
+    if(!Array.isArray(rows)||rows.length!==1)return fail(403)
+    const {viewer:user,payload}=rows[0]
     if(!uuid.test(user.id)||user.institution!==env.TENANT_ID||user.role!==role)return fail(403)
     if(user.needs_full_panel||!user.verified)return fail(409)
-    const me='user_id=eq.'+user.id,scope='tenant_id=eq.'+env.TENANT_ID
-    return {user,me,scope,rows,count}
+    if(!payload)return fail(503)
+    const {prefs,...data}=payload
+    if(role==='admin')return {user,data,options:{}}
+    if(!prefs||typeof prefs!=='object'||Array.isArray(prefs)||!Array.isArray(data.courses))return fail(503)
+    const state=prefs as Record<string,unknown>
+    const tips=areToursEnabled(state)
+    return {user,data,options:{tips,checklist:!isChecklistDismissed(state,role),tour:tips&&!isTourCompleted(state,role+'-dashboard')}}
   }catch{return fail(503)}
 }

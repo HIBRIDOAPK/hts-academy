@@ -34,3 +34,10 @@ Base d47c1562. Solo para la vista estudiantil de HTS privado se difiere el rende
 ## Carga progresiva local
 
 Base d798ddb7. Primer recorrido integrado de API con usuarios sintéticos distintos en Supabase local y firma Access de ensayo. En 1, 5, 10 y 25 los p75 fueron 334, 332, 452 y 969 ms. Los 25 usuarios recibieron respuestas completas, pero necesitaron 190 peticiones a PostgREST. Suspensión y sesión de otra institución rechazadas. Siguiente ajuste, consolidar lecturas sin privilegios adicionales. Evidencias previas en registros/pre-rpc.
+
+
+## Una lectura por panel · Etapa A
+
+Desde 753ff976 se consolidaron las lecturas en public.hts_dashboard_snapshot mediante SECURITY INVOKER y RLS. Se usa has_course_access para los cursos estudiantiles. La función se instaló solo en Supabase local. Se repitieron los controles del contrato modificado. Pasaron las 35 pruebas de identidad, suspensión, doble pertenencia, 36 aperturas visibles y 16 comprobaciones de interacción. Los 18 pares de capturas mantuvieron todos los destinos registrados de navegación del panel original.
+
+API local con 25 cuentas distintas, 190 a 25 peticiones a PostgREST, p75 de 969 a 409 ms. Aperturas p75 PC y móvil de docente 225 y 385 ms, estudiante 231 y 416 ms, administración 201 y 313 ms. Falta acreditar CPU de esta versión y navegación con servicios alojados. No promocionar. Siguiente acción revisar resultados de consolidación y validar el paquete completo en una copia de ensayo sin producción.
