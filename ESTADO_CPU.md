@@ -1,43 +1,108 @@
-# HTS Academy · Integración ligera
+# HTS Academy · Integración ligera del 14 de diciembre de 2026
 
-Rama `integration/hts-light-b882b044` creada desde `b882b0448727dfdae89afece6c851606c5c9b006`. Recuperación del prototipo en `3181dc56`. Para conocer el commit exacto que contiene este estado usar `git log -1 --format=%H -- ESTADO_CPU.md`.
+**Veredicto — viabilidad local demostrada para las lecturas de los tres paneles. Aceptación de plataforma pendiente. No promover.** La rama es `integration/hts-light-b882b044`. El último código funcional está en `fec55376`. Para identificar el commit que guarda este estado usar `git log -1 --format=%H -- ESTADO_CPU.md`. Continúa en etapa A. No se han desplegado estos cambios, alterado el tráfico, publicado contenido ni instalado funciones en la base alojada.
 
-Etapa A abierta. El ZIP previo coincide con SHA-256 `32097f30b27c401ec6778f8af5671648461095fbd8ff8b4cffa3a7e0f58bcc56`. La referencia permanece en scripts/hts/cpu-lab/README.md. No hay cambio de tráfico ni despliegue. Producción aa849240, reserva 54b280a8.
+## Historial recuperable
 
-Pendiente separar los tres paneles de los adaptadores, validar identidad y funciones, comparar seis anchos, medir y decidir si avanzar a cursos. Bloqueada la prueba remota integrada hasta disponer de un Supabase de ensayo aislado y un host QA con Access administrativo. No usar datos de producción. Etapas B–E pendientes.
+| Commit | Cambio |
+|---|---|
+| 3181dc56 | Prototipo docente inicial, conservado |
+| b882b044 | Base experimental y mediciones de referencia |
+| 40c10b54 | Rama independiente y registro inicial |
+| 16528faa | Identidad vigente, RLS, validación de firma y pruebas por rol |
+| 7c9ba432 | Interfaz estática, menú compartido, servicios bajo demanda |
+| d47c1562 | Adaptador de ensayo, seis anchos y transiciones al servidor original |
+| d798ddb7 | Corrección puntual del renderizado de MDX privado |
+| 753ff976 | Línea base de carga local con sesiones distintas |
+| fec55376 | Una solicitud PostgREST por panel mediante una proyección con RLS |
 
+El archivo anterior HTS-CPU-b882b044.zip coincidió con la huella 32097f30b27c401ec6778f8af5671648461095fbd8ff8b4cffa3a7e0f58bcc56. Los prototipos iniciales permanecen en scripts/hts/cpu-lab. El archivo sin seguimiento docs/hts-academy/cpu-cloudflare-2026-12-07.md era previo y se dejó intacto.
 
-## Control de identidad · Etapa A
+## Alcance verificable
 
-Desde 40c10b54 se separaron las tres API en lib/hts/light. Los adaptadores están en scripts/hts/light-tests. La función de sesión se aplicó exclusivamente al contenedor local. No se utiliza service_role en la aplicación ligera. Pruebas locales con Auth, PostgreSQL y workerd, 10 docente, 10 estudiante y 15 administración. Incluyen renovación y denegación de ambas cookies tras cierre. La firma de Access se prueba con un emisor sintético separado.
+La columna simulación remota indica exclusivamente la referencia anterior. La versión de este código no recibió tráfico remoto.
 
-La petición de 8,822 ms fue la primera en una instancia con 19,928 ms de inicialización. Las otras dos presentaron 10,074 y 10,186 ms. En las tres se observaron 564 bytes, cero recolecciones completas y el mismo uso de memoria máximo. Correlación de arranque, causalidad sin confirmar. Próximo paso, interfaz, navegación y comparación por ancho.
+| Módulo | Implementación ligera | Verificación local | Simulación remota | Integración remota | Apto para producción |
+|---|---|---|---|---|---|
+| Identidad, sesión, institución y RLS | Sí | Sí, Auth y PostgreSQL | Parcial anterior | No | No |
+| Panel docente | Lectura y controles | Sí | Solo API previa | No | No |
+| Panel estudiante | Lectura y controles | Sí | No | No | No |
+| Administración rápida | Lectura y controles | Sí, firma de ensayo | No | No | No |
+| Cabecera, menú y preferencias | Parcial | Sí | No | No | No |
+| Lista de cursos | Original | Docente y estudiante | No | No | No |
+| Apertura de cursos | Original | Docente y estudiante | No | No | No |
+| Lecciones y navegación | Original, corrección MDX | Aislada, sin aceptación del recorrido | No | No | No |
+| Materiales y descarga | Original | Pendiente | No | No | No |
+| Progreso y continuar | Parcial, lectura | 0 y 50 %, enlace y vista | No | No | No |
+| Matrículas, usuarios, asignaciones | Original | Lectura parcial | No | No | No |
+| Evaluaciones, intentos, calificaciones y resultados | Original | Contadores y aislamiento parciales | No | No | No |
+| Certificados y QR | Original | Solo lista | No | No | No |
+| Reportes, indicadores y configuración | Original | Vistas parciales | No | No | No |
+| Administración comercial y catálogo dinámico | Conservados | Pendiente | No | No | No |
+| Web y catálogo estáticos | Conservados sin cambios | Fuera de esta prueba | No | No | Sin reevaluar |
 
+## Arquitectura y seguridad
 
-## Paneles integrables · Etapa A, revisión 2
+El documento se sirve con HTML, estilos y código inicial por rol. La plantilla solo incluye recursos públicos y datos de presentación. El navegador pide su propio resumen, sin caché compartida, y muestra los datos en el cliente. Los controles de usuario cargan el servicio de sesión cuando lo necesitan. Los artefactos de ensayo, identidades y firmante de Access están separados. Las variables de compilación del navegador admiten la clave pública. Las rutas de lectura no requieren service_role.
 
-Base de identidad 16528faa. La plantilla y el código por rol ya no importan el laboratorio. Se comparte el menú con la barra original. Worker listo para conectar detrás de la bandera. El paquete de sesión se solicita al ejecutar funciones que lo necesitan. Se corrigió el cierre del menú en móvil. Las 36 aperturas locales verificaron datos visibles y menú con JWT de Supabase local. Perfil, tema, avisos y cierre de sesión probados por rol. Guía y persistencia de lista probadas en estudiante y docente. Capturas originales y candidatas a 360, 390, 430, 768, 1366 y 1920 px. Los datos y credenciales de prueba permanecen fuera del código distribuible.
+La función hts_current_session, con privilegios restringidos y sin argumento de usuario, cruza la identidad validada por PostgREST con auth.sessions, cuenta, fecha de expiración, institución y membresía. La proyección hts_dashboard_snapshot se ejecuta con SECURITY INVOKER, conserva RLS y reutiliza has_course_access. Un resumen equivale a una petición HTTP a PostgREST con varias lecturas SQL dentro. Las funciones solo se aplicaron en el contenedor local. Antes de instalar en otro entorno revisar explícitamente los permisos y el alcance de la función de identidad.
 
-Pendientes revisar las diferencias de las capturas, validar integración con el manejador de respaldo, paridad completa y aceptación remota. La migración de rutas posteriores depende de estas comprobaciones. No promover.
+La entrada administrativa valida la firma RS256, emisor, audiencia y vigencia de la aserción antes de servir la entrada ligera y la API. La prueba local usa un par de claves efímero y una autoridad simulada. No prueba la política de Access alojada. Una cuenta sin verificar o con un aviso institucional pendiente se deriva al panel completo. Los subdominios, rutas heredadas y servicios de la copia de ensayo necesitan conservar sus propias políticas.
 
+## Matriz funcional
 
-## Integración de ensayo · Etapa A, revisión 3
+| Función | Comprobación | Límite |
+|---|---|---|
+| Cabecera y barra lateral | 36 aperturas, seis anchuras, interacción y cierre móvil | Hay diferencias de fuentes, espacios y algunos componentes |
+| Perfil y cuenta | Identidad propia visible, accesos a perfil y configuración | Edición sigue en el panel original |
+| Cierre, revocación y renovación | Salida en navegador, renovación SDK y denegación de cookies previa y renovada | Falta expiración automática prolongada alojada |
+| Avisos y notificaciones | Apertura de bandeja bajo RLS | Falta confirmar con avisos reales, lectura masiva, actualización periódica y casos administrativos con deuda |
+| Guías y preferencias | Guía manual, tema, descarte persistido en la base | No se comprobó cada paso de las guías ni toda la persistencia entre dispositivos |
+| Información académica | Asignaciones, actividad, matrícula, expiración, progreso parcial, entregas y cinco conteos administrativos | No equivale a una evaluación o emisión de certificado |
+| Navegación | Todos los destinos de dashboard registrados en las 18 referencias se conservan | La comparación de rutas omite parámetros y destinos externos. RSC y formularios conservan el manejador original |
+| Sesión e institución | Cuenta suspendida y usuario miembro de dos instituciones con sesión ajena rechazados | Firma de Access de ensayo, sin validación del proveedor alojado |
 
-Sobre 7c9ba432. Adaptador opcional scripts/hts/light-entry.mjs y preparación de entorno QA deshabilitada de origen. Comparación con el manejador anterior en local, 12 transiciones. En la prueba inicial falló la apertura de curso del estudiante porque el adaptador de pruebas bloqueaba has_course_access. Se autorizó únicamente esa lectura de curso y la comprobación corregida llegó al curso en 2147 ms. La lista docente tardó 2127 ms y la de estudiantes 1344 ms. Los recorridos heredados superan ampliamente los objetivos. La lección produjo EvalError en el SSR de MDX del paquete anterior. Siguiente paso guardar la corrección puntual probada y ejecutar controles de consolidación.
+## Experiencia y consumo
 
+Chromium local. Cuatro aperturas por rol a 1366 y 390 px y una en cada ancho adicional de 360, 430, 768 y 1920 px. Emulación móvil con latencia de 75 ms y 1,5 MB/s. La contraseña se validó antes del cronómetro. Se esperó a ver contenido académico o indicadores y herramientas activas más dos cuadros. Las medidas son orientativas, con muestras pequeñas, sin dispositivos físicos. En cada par figura primero PC y después móvil.
 
-## Corrección de compatibilidad MDX
+| Rol | Referencia anterior PC / móvil | Primera local | p75 hasta contenido | p75 API | p75 menú | Lecturas externas antes y después |
+|---|---|---|---|---|---|---|
+| Docente | 261 / 335 | 447 / 391 | 225 / 385 | 59 / 107 | 22 / 23 | 7 → 1 |
+| Estudiante | 362 / 291 | 402 / 416 | 231 / 416 | 120 / 163 | 25 / 24 | 9 → 1 |
+| Administración | 236 / 353 | 201 / 314 | 201 / 313 | 56 / 101 | 24 / 29 | 6 → 1 |
 
-Base d47c1562. Solo para la vista estudiantil de HTS privado se difiere el renderizador existente de MDX hasta la hidratación. Se conserva el renderizado de las otras instituciones y el compilador original. La discusión comunitaria deshabilitada deja de consultarse en esta vista. Prueba aislada de React y Chromium superada. No se validó aún el cuerpo completo de la lección en una compilación integrada. No considerar el tiempo del encabezado como tiempo de apertura.
+Todos los tiempos en ms. La referencia anterior es una observación por vista, por lo que no permite afirmar mejora uniforme. Antes de consolidar PostgREST, los p75 eran 311 / 381, 307 / 398 y 262 / 329 ms. Las variaciones móviles de +4 y +18 ms en docente y estudiante quedan abiertas. El cambio de pestañas del navegador no tiene una medición completa. Los menús no sustituyen esa prueba.
 
+La comparación de 18 pares de capturas encontró cero desbordamientos de la candidata y diferencias de 3,48–9,68 % en la serie final. Ver el detalle en metricas.json y comparacion.html. La diferencia de píxeles no certifica equivalencia. Se corrigieron el botón móvil tapado y el orden de la lista de primeros pasos del estudiante.
 
-## Carga progresiva local
+| Cuentas locales distintas | p75 API antes | p75 API final | p95 final | Máx. final | Peticiones a PostgREST | Correctas |
+|---|---:|---:|---:|---:|---|---|
+| 1 | 334 | 112 | 112 | 112 | 7 → 1 | 1/1 |
+| 5 | 332 | 187 | 199 | 199 | 38 → 5 | 5/5 |
+| 10 | 452 | 297 | 378 | 378 | 76 → 10 | 10/10 |
+| 25 | 969 | 409 | 449 | 479 | 190 → 25 | 25/25 |
 
-Base d798ddb7. Primer recorrido integrado de API con usuarios sintéticos distintos en Supabase local y firma Access de ensayo. En 1, 5, 10 y 25 los p75 fueron 334, 332, 452 y 969 ms. Los 25 usuarios recibieron respuestas completas, pero necesitaron 190 peticiones a PostgREST. Suspensión y sesión de otra institución rechazadas. Siguiente ajuste, consolidar lecturas sin privilegios adicionales. Evidencias previas en registros/pre-rpc.
+En 25, diez estudiantes, diez docentes y cinco administradores con cuentas distintas. Un lote por nivel y versión en loopback. Sin errores HTTP en la serie final. P75 reducido aproximadamente 57,8 % y operaciones HTTP hacia la base reducidas 86,8 %. Estas llamadas miden API, no 25 recorridos visuales completos. La prueba de navegación separada incluye el coste de los documentos y la API.
 
+| Rol | CPU media de proceso por apertura PC / móvil en ms | Suma de las 12 aperturas | Máx. observado de transferencia inicial |
+|---|---:|---:|---:|
+| Docente | 3,906 / 15,625 | 156,250 ms | 45.777 B |
+| Estudiante | 7,813 / 7,813 | 109,375 ms | 43.478 B |
+| Administración | 15,625 / 11,719 | 156,250 ms | 39.811 B |
 
-## Una lectura por panel · Etapa A
+La medición local acumula CPU de todo el proceso workerd durante documento y API con resolución de 15,625 ms. Los ceros no implican ausencia de trabajo. No se puede traducir a CPU facturable por ruta ni certificar los umbrales 3 / 5 / 8 / 10 ms. El bloque diferido de cuenta y sesión mide 242.373 B sin comprimir y no forma parte de la apertura inicial. El archivo del Worker ligero de prueba mide 120.256 B sin comprimir. No es la suma de todo el Worker heredado.
 
-Desde 753ff976 se consolidaron las lecturas en public.hts_dashboard_snapshot mediante SECURITY INVOKER y RLS. Se usa has_course_access para los cursos estudiantiles. La función se instaló solo en Supabase local. Se repitieron los controles del contrato modificado. Pasaron las 35 pruebas de identidad, suspensión, doble pertenencia, 36 aperturas visibles y 16 comprobaciones de interacción. Los 18 pares de capturas mantuvieron todos los destinos registrados de navegación del panel original.
+La referencia remota 853ce06f dio 1,376 ms de media y 2,282 ms p95 y máximo adaptativo del lote simulado de 25. La solicitud aislada de 8,822 ms fue primera en su instancia, con 19,928 ms de startupCpuTime frente a 10,074 y 10,186 ms de las otras dos primeras solicitudes. Igual memoria máxima, ocho lecturas simuladas, 564 B y sin GC. Compatible con variabilidad de arranque. No prueba causalidad ni corresponde sumar la inicialización a la CPU de la solicitud. Sin nuevas pruebas de carga remotas.
 
-API local con 25 cuentas distintas, 190 a 25 peticiones a PostgREST, p75 de 969 a 409 ms. Aperturas p75 PC y móvil de docente 225 y 385 ms, estudiante 231 y 416 ms, administración 201 y 313 ms. Falta acreditar CPU de esta versión y navegación con servicios alojados. No promocionar. Siguiente acción revisar resultados de consolidación y validar el paquete completo en una copia de ensayo sin producción.
+## Bloqueos demostrados y continuación
+
+La lista docente tardó 2.127 ms y la estudiantil 1.344 ms en el servidor anterior. La apertura docente llegó a 1.868 ms. La primera comprobación estudiantil falló porque el adaptador local bloqueaba la RPC de acceso. Al permitir esa lectura, el curso abrió en 2.147 ms. La aparición del encabezado de la lección en 2.146 ms coincidió con EvalError del renderer MDX y no cuenta como lección completa. También se bloquearon escrituras de seguimiento y una consulta comunitaria en el adaptador anterior. Se corrigieron el montaje de MDX para la vista privada y el acceso comunitario desactivado. La prueba aislada verificó cero renderizados de contenido durante SSR privado, SSR ordinario conservado e hidratación correcta. Las rutas del paquete anterior aún no incorporaban ese parche.
+
+Pruebas dirigidas con resultado satisfactorio para TypeScript de los módulos modificados, 30 pruebas unitarias en 5 archivos, 35 controles del contrato de identidad y respuesta, dos casos adicionales de suspensión y aislamiento institucional, 16 acciones en navegador, y la frontera MDX. Los tres paneles originales provinieron de la compilación anterior. El primer proceso de capturas originales finalizó con ECONNRESET después de guardar los 18 archivos y tres registros. No se considera una ejecución integral aprobada. Consultar registros/actions.json para el commit final. Los flujos actuales no se disparan al publicar esta rama de integración.
+
+Con [Workers Free](https://developers.cloudflare.com/workers/platform/limits/), una apertura directa utiliza dos invocaciones dinámicas más el logo como [recurso estático](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). A 1.000 aperturas al día serían 2.000 invocaciones de 100.000, más las otras rutas y acciones. Los 25 DTO sumaron 16.719 B, media de 669 B. Con esa mezcla, 30.000 aperturas representarían unos 20 MB de payload del Worker hacia clientes. No es el egreso medido de Supabase. El plan [Supabase Free](https://supabase.com/pricing) incluye 5 GB de egreso. El consumo real debe incorporar Auth, consultas, archivos y descargas. Sin gasto nuevo ni prueba de margen para toda la plataforma.
+
+**Siguiente acción** — probar el cuerpo completo de la lección en el paquete integrado actualizado y cerrar la paridad de notificaciones, avisos, sesiones largas y navegación RSC. Después medir y abordar las listas y el curso. Mantener B–E sin migración masiva. No existe rama Supabase alojada de ensayo en el proyecto consultado. Para la prueba remota se necesita un proyecto separado autorizado con datos sintéticos, permiso para instalar las dos funciones revisadas, un Worker de ensayo aislado y una aplicación Access que cubra tanto la administración como su API. No compartir claves en el chat. No utilizar los datos ni la configuración de producción.
+
+**Reversión** — no hay despliegue que revertir. La estable aa849240 queda sin cambios y la reserva es 54b280a8 según la última evidencia. Desactivar LIGHT_ENABLED en una futura copia de prueba devuelve el control al manejador anterior. Para volver al código anterior usar b882b044 en una copia limpia. En ensayo, retirar primero hts_dashboard_snapshot(uuid,text) y luego hts_current_session() una vez desconectado el consumidor. Los scripts SQL no forman parte de las migraciones automáticas. Procedimiento técnico en lib/hts/light/check.md.
