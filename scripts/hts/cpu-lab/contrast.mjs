@@ -19,7 +19,19 @@ function stats(values){
   const q=p=>a[Math.ceil(p*a.length)-1]
   return {n:a.length,min:a[0],mean:round(sum/a.length),p50:q(.5),p75:q(.75),p95:q(.95),max:a.at(-1),sum:round(sum)}
 }
-const matched=remote.map(r=>({step:r.step,ray:ray(r),elapsed:r.ms,valid:r.valid,cpuTail:index.get(ray(r))?.cpuTime??null}))
+// Independent archived events. Never concatenate samples from two instruments.
+const events=read('observability')
+const logs=new Map(events.map(e=>[e.ray,e]))
+assert.equal(events.length,remote.length)
+assert.equal(logs.size,remote.length)
+for(const r of remote){
+  const event=logs.get(ray(r))
+  assert(event && event.version===version && event.status===r.status)
+  assert(Math.abs(event.time-Date.parse(r.start))<3000 && Number.isFinite(event.cpu))
+  const trace=index.get(ray(r))
+  if(trace)assert.deepEqual([trace.cpuTime,trace.outcome,trace.wallTime],[event.cpu,event.outcome,event.wall])
+}
+const matched=remote.map(r=>({step:r.step,ray:ray(r),elapsed:r.ms,valid:r.valid,cpuLog:logs.get(ray(r)).cpu,cpuTail:index.get(ray(r))?.cpuTime??null}))
 const api=r=>r.step!=='shell'&&r.step!=='control'
 function series(step){
   const rows=remote.filter(r=>step==='total'||r.step===step||(step==='api'&&api(r)))
@@ -31,11 +43,14 @@ function series(step){
   assert.equal(b.dimensions.status,'success')
   assert.equal(b.sum.requests,rows.length)
   const sum=step==='api'?data.total[0].sum.cpuTimeUs-data.shell[0].sum.cpuTimeUs-data.control[0].sum.cpuTimeUs:b.sum.cpuTimeUs
-  const cf={sampleInterval:b.avg?.sampleInterval??null,min:b.min?b.min.cpuTime/1000:null,mean:round(sum/rows.length/1000),
+  const cf={sampleInterval:b.avg?.sampleInterval??null,min:b.min?b.min.cpuTime/1000:Math.min(...Object.entries(data).filter(([k])=>!['total','shell','control'].includes(k)).map(([,v])=>v[0].min.cpuTime))/1000,mean:round(sum/rows.length/1000),
     ...Object.fromEntries(Object.entries(b.quantiles).map(([k,v])=>[k.replace('cpuTimeP','p'),v/1000])),
-    max:b.max?b.max.cpuTime/1000:null,sum:sum/1000}
+    max:b.max?b.max.cpuTime/1000:Math.max(...Object.entries(data).filter(([k])=>!['total','shell','control'].includes(k)).map(([,v])=>v[0].max.cpuTime))/1000,sum:sum/1000}
   return {requests:rows.length,valid:rows.filter(r=>r.status===200&&r.valid&&(!api(r)||r.calls===8)).length,errorsCF:b.sum.errors,
     errorsTail:samples.filter(t=>t.outcome!=='ok').length,missing:rows.length-samples.length,
+    errorsLog:rows.filter(r=>logs.get(ray(r)).outcome!=='ok').length,
+    cpuLog:stats(rows.map(r=>logs.get(ray(r)).cpu)),
+    cpuMissingTailRecovered:stats(rows.filter(r=>!index.has(ray(r))).map(r=>logs.get(ray(r)).cpu)),
     cpuTail:stats(samples.map(t=>t.cpuTime)),cpuCF:cf,elapsed:stats(rows.map(r=>r.ms)),ttfb:stats(rows.map(r=>r.ttfb))}
 }
 const groups=Object.fromEntries([...new Set(remote.map(r=>r.step)),'api','total'].map(step=>[step,series(step)]))
