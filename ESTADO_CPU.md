@@ -29,3 +29,8 @@ Sobre 7c9ba432. Adaptador opcional scripts/hts/light-entry.mjs y preparación de
 ## Corrección de compatibilidad MDX
 
 Base d47c1562. Solo para la vista estudiantil de HTS privado se difiere el renderizador existente de MDX hasta la hidratación. Se conserva el renderizado de las otras instituciones y el compilador original. La discusión comunitaria deshabilitada deja de consultarse en esta vista. Prueba aislada de React y Chromium superada. No se validó aún el cuerpo completo de la lección en una compilación integrada. No considerar el tiempo del encabezado como tiempo de apertura.
+
+
+## Carga progresiva local
+
+Base d798ddb7. Primer recorrido integrado de API con usuarios sintéticos distintos en Supabase local y firma Access de ensayo. En 1, 5, 10 y 25 los p75 fueron 334, 332, 452 y 969 ms. Los 25 usuarios recibieron respuestas completas, pero necesitaron 190 peticiones a PostgREST. Suspensión y sesión de otra institución rechazadas. Siguiente ajuste, consolidar lecturas sin privilegios adicionales. Evidencias previas en registros/pre-rpc.
