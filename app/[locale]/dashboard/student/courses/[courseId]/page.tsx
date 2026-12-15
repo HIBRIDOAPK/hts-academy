@@ -66,6 +66,8 @@ export default async function CourseOverviewPage({ params }: PageProps) {
   if (courseId !== courseSlug) redirect(`/dashboard/student/courses/${courseSlug}`)
 
   const htsPreview = isHtsPrivatePreview()
+  const lessonQuery = supabase.from('lessons').select('id, title, sequence, description')
+    .eq('course_id', numericCourseId).eq('status', 'published').eq('tenant_id', tenantId)
   // Fetch all remaining data in parallel
   const [
     { data: authorData },
@@ -81,12 +83,7 @@ export default async function CourseOverviewPage({ params }: PageProps) {
     course.author_id
       ? supabase.from('profiles').select('full_name, avatar_url').eq('id', course.author_id).single()
       : Promise.resolve({ data: null }),
-    supabase
-      .from('lessons')
-      .select('id, title, sequence, description')
-      .eq('course_id', numericCourseId)
-      .eq('status', 'published')
-      .eq('tenant_id', tenantId)
+    (htsPreview ? lessonQuery.or('publish_at.is.null,publish_at.lte.' + new Date().toISOString()) : lessonQuery)
       .order('sequence', { ascending: true }),
     supabase
       .from('lesson_completions')

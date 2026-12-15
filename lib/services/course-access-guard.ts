@@ -16,6 +16,7 @@
 import { redirect } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveCourseAccessState } from './course-access'
+import { isHtsPrivatePreview, HTS_PREVIEW_TENANT } from '@/lib/themes/hts-preview'
 
 /**
  * Redirects unless the user has active access to the course.
@@ -32,7 +33,21 @@ export async function requireCourseAccess(
   userId: string,
   courseId: number,
 ): Promise<void> {
-  const state = await resolveCourseAccessState(supabase, userId, courseId)
+  // A grant alone must not open an unpublished course or a lapsed HTS
+  // enrollment through a deep link. Mirror the private dashboard projection.
+  const [state, membership] = await Promise.all([
+    resolveCourseAccessState(supabase, userId, courseId),
+    isHtsPrivatePreview()
+      ? supabase.from('enrollments')
+        .select('enrollment_id,courses!inner(course_id)')
+        .eq('tenant_id', HTS_PREVIEW_TENANT.id).eq('user_id', userId)
+        .eq('course_id', courseId).eq('status', 'active')
+        .eq('courses.tenant_id', HTS_PREVIEW_TENANT.id)
+        .eq('courses.status', 'published').is('courses.deleted_at', null)
+        .limit(1).maybeSingle()
+      : null,
+  ])
+  if (membership && (membership.error || !membership.data)) redirect('/dashboard/student')
   if (state === 'granted') return
 
   redirect(state === 'suspended' ? '/dashboard/student/access-suspended' : '/dashboard/student')

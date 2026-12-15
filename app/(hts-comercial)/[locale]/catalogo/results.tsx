@@ -48,6 +48,17 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
      const next=catalogSearch(Object.fromEntries(params))
      set(next);search(!!next.q||params.has('buscar'));show(false)
    }
+   // Next can keep this client component mounted on a same-route link.
+   // Reset the current filters as well as the address bar in that case.
+   function resetCatalog(event:MouseEvent){
+     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
+     const link=event.target instanceof Element?event.target.closest('a'):null
+     if(!link||link.target||link.hasAttribute('download')||link.href!==location.origin+root||location.pathname!==root)return
+     event.preventDefault()
+     if(location.search||location.hash)history.pushState(null,'',root)
+     restore();expand(false);window.scrollTo({top:0})
+   }
+   document.addEventListener('click',resetCatalog,true)
    trigger?.addEventListener('click',open)
    window.addEventListener('popstate',restore)
    // A restored route can mount after popstate, with the original server
@@ -63,7 +74,7 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
    if(id==='resultados'||index.some(p=>p.code===id))requestAnimationFrame(()=>{
      if(mounted)(document.getElementById(id)??document.getElementById('resultados'))?.scrollIntoView({block:id==='resultados'?'start':'center'})
    })
-   return ()=>{mounted=false;trigger?.removeEventListener('click',open);window.removeEventListener('popstate',restore)}
+   return ()=>{mounted=false;document.removeEventListener('click',resetCatalog,true);trigger?.removeEventListener('click',open);window.removeEventListener('popstate',restore)}
  },[index,initial,root])
  useEffect(()=>{if(openSearch&&searching)input.current?.focus()},[openSearch,searching])
  function apply(patch:Partial<CatalogFilters>,replace=false){

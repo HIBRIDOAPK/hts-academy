@@ -69,7 +69,7 @@ export default async function LessonPage({ params }: PageProps) {
   // Started now, awaited below; it never rejects.
   const communityEnabled = isHtsPrivatePreview() ? Promise.resolve(false) : isCommunityEnabled(tenantId)
 
-  const { data: lessonData, error: lessonError } = await supabase
+  const lessonQuery = supabase
     .from('lessons')
     .select(`
       id, title, sequence, content, video_url, image, embed_code, course_id,
@@ -83,6 +83,7 @@ export default async function LessonPage({ params }: PageProps) {
       lesson_completions(lesson_id, user_id)
     `)
     .eq('id', parseInt(lessonId))
+    .eq('course_id', numericCourseId)
     .eq('tenant_id', tenantId)
     .eq('lessons_ai_task_messages.user_id', userId)
     .eq('lesson_completions.user_id', userId)
@@ -90,7 +91,10 @@ export default async function LessonPage({ params }: PageProps) {
       ascending: true,
       referencedTable: 'lessons_ai_task_messages'
     })
-    .single()
+  const published = 'publish_at.is.null,publish_at.lte.' + new Date().toISOString()
+  const { data: lessonData, error: lessonError } = await (isHtsPrivatePreview()
+    ? lessonQuery.eq('status', 'published').or(published)
+    : lessonQuery).single()
 
   if (lessonError) {
     console.error('Error fetching lesson:', lessonError)
@@ -99,8 +103,7 @@ export default async function LessonPage({ params }: PageProps) {
     notFound()
   }
 
-  // The lesson is looked up by id alone, so the gate above is only as good as
-  // the URL's courseId actually owning it (#509).
+  // Keep the route ownership check even when the query already scopes course_id.
   requireRowInCourse(lessonData.course_id, numericCourseId)
 
   const lesson = lessonData;
@@ -234,14 +237,10 @@ export default async function LessonPage({ params }: PageProps) {
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
   })()
 
+  const sidebarQuery = supabase.from('lessons').select('id, title, sequence')
+    .eq('course_id', numericCourseId).eq('status', 'published').eq('tenant_id', tenantId)
   const [{ data: allLessons }, { data: completions }, { data: lessonResources }, checkpoints] = await Promise.all([
-    supabase
-      .from('lessons')
-      .select('id, title, sequence')
-      .eq('course_id', parseInt(courseId))
-      .eq('status', 'published')
-      .eq('tenant_id', tenantId)
-      .order('sequence', { ascending: true }),
+    (isHtsPrivatePreview() ? sidebarQuery.or(published) : sidebarQuery).order('sequence', { ascending: true }),
     supabase
       .from('lesson_completions')
       .select('lesson_id')
