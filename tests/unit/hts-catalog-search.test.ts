@@ -35,6 +35,13 @@ describe('HTS catalog search', () => {
     expect(catalogSearch(Object.fromEntries(new URLSearchParams(query)))).toEqual(filters)
     expect(catalogQuery(catalogSearch({}))).toBe('')
   })
+  it('retains a valid 160-character subcategory on the return from a product', () => {
+    const type = 'IP '.repeat(53) + 'A'
+    const product = indexProduct({ ...camera, subcategory: type })
+    const filters = { ...catalogSearch({ category: camera.category, need: 'Audio' }), type }
+    const restored = catalogSearch(Object.fromEntries(new URLSearchParams(catalogQuery(filters))))
+    expect(filterCatalog([product], restored)).toEqual([product])
+  })
 })
 
 

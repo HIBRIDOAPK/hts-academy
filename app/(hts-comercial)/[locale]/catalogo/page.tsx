@@ -1,8 +1,12 @@
 import { publicCatalogIndex } from '@/lib/hts/commercial-queries'
 import { catalogSearch } from '@/lib/hts/catalog-search'
+import { catalogOrigin } from '@/lib/hts/commercial-catalog'
 import { CatalogResults } from './results'
 
-export const metadata = { title: 'Catálogo de equipos | Híbrido Tech Systems', alternates:{canonical:'https://hts-academy-preview.megamarket-offcial.workers.dev/es/catalogo'} }
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params
+  return { title: 'Catálogo de equipos | Híbrido Tech Systems', alternates: { canonical: catalogOrigin + '/' + locale + '/catalogo' } }
+}
 
 export default async function CatalogPage({ params, searchParams }: {
   params: Promise<{ locale: string }>

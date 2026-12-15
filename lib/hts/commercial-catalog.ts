@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const catalogTable = 'hts_commercial_catalog'
 export const catalogBucket = 'hts-catalog'
 export const catalogPageSize = 24
+export const catalogOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').origin
 export const productCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{0,39}$/)
 export const catalogListFields = 'code,brand,model,category,subcategory,price_usd,price_pen,image_path,site,technology'
 export const catalogFields = `${catalogListFields},description,installation,recommended,features,availability`

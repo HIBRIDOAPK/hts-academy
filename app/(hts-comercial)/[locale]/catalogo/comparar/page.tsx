@@ -27,6 +27,7 @@ export default async function ComparePage({ params, searchParams }: {
   const [{ locale }, paramsQuery] = await Promise.all([params, searchParams])
   const { equipos } = paramsQuery
   const query = catalogQuery(catalogSearch(paramsQuery))
+  const from = productCode.safeParse(paramsQuery.desde)
   const suffix = query ? '?' + query : ''
   const raw = Array.isArray(equipos) ? equipos.slice(0, 3) : (equipos ?? '').slice(0, 130).split(',')
   const codes = [...new Set(raw.flatMap(value => {
@@ -36,10 +37,11 @@ export default async function ComparePage({ params, searchParams }: {
   const products = await catalogItems(codes)
   const href = '/' + locale + '/catalogo'
   return <main className={styles.content} data-testid="hts-commercial-compare">
-    <Link prefetch={false} className={styles.textLink} href={href + suffix}>← Volver al catálogo</Link>
+    <Link prefetch={false} className={styles.textLink} href={href + suffix + '#' + (from.success ? from.data : 'resultados')}>← Volver al catálogo</Link>
     <h1 className={styles.compareTitle}>Comparar equipos</h1>
     <details className={styles.chips}><summary>Comparar por código</summary><Form prefetch={false} key={codes.join()} action={href + '/comparar'} className={styles.filters}>
       {Array.from(new URLSearchParams(query), ([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      {from.success && <input type="hidden" name="desde" value={from.data} />}
       {[0, 1, 2].map(index => <label key={index}>Código del equipo {index + 1}<input name="equipos" defaultValue={codes[index] ?? ''} placeholder="HT-001" maxLength={40} /></label>)}
       <button className={styles.button}>Comparar</button>
     </Form></details>

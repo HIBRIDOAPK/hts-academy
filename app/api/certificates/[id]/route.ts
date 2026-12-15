@@ -53,12 +53,15 @@ export async function GET(
     // Check authorization — student must own it, or be an admin
     const isOwner = certificate.user_id === user.id
     if (!isOwner) {
-      const { data: roles } = await supabase
-        .from('user_roles')
+      const { data: membership } = await supabase
+        .from('tenant_users')
         .select('role')
         .eq('user_id', user.id)
-      const isAdmin = roles?.some(r => r.role === 'admin')
-      if (!isAdmin) {
+        .eq('tenant_id', tenantId)
+        .eq('status', 'active')
+        .eq('role', 'admin')
+        .maybeSingle()
+      if (!membership) {
         return new NextResponse('Forbidden', { status: 403 })
       }
     }

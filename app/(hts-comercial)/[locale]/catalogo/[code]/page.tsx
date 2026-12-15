@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ComparePicker, ShareProduct, Quote } from '@/components/hts/commercial-controls'
-import { priceText, productCode, productImage } from '@/lib/hts/commercial-catalog'
+import { catalogOrigin, priceText, productCode, productImage } from '@/lib/hts/commercial-catalog'
 import { publishedProduct, relatedItems } from '@/lib/hts/commercial-queries'
 import styles from '../catalog.module.css'
 
@@ -12,7 +12,7 @@ export async function generateMetadata({params}:{params:Promise<{locale:string;c
  const parsed=productCode.safeParse(code)
  if(!parsed.success)return {}
  const p=await publishedProduct(parsed.data)
- return p?{title:p.brand+' '+p.model+' | Híbrido Tech Systems',description:(p.description||p.subcategory||p.category).slice(0,155),alternates:{canonical:'https://hts-academy-preview.megamarket-offcial.workers.dev/'+locale+'/catalogo/'+p.code}}:{}
+ return p?{title:p.brand+' '+p.model+' | Híbrido Tech Systems',description:(p.description||p.subcategory||p.category).slice(0,155),alternates:{canonical:catalogOrigin+'/'+locale+'/catalogo/'+p.code}}:{}
 }
 
 export default async function CatalogProductPage({ params, searchParams }: {

@@ -1,4 +1,4 @@
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, verifyAdminAccess } from '@/lib/supabase/admin'
 import { redirect, notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { format } from 'date-fns'
@@ -36,6 +36,7 @@ export default async function UserDetailPage({ params }: PageProps) {
     redirect('/auth/login')
   }
 
+  await verifyAdminAccess()
   const tenantId = await getCurrentTenantId()
 
   // Verify user belongs to this tenant
@@ -53,15 +54,14 @@ export default async function UserDetailPage({ params }: PageProps) {
   }
 
   // Fetch user profile
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .single()
-
-  if (!profile) {
+  const [{ data: row }, { data: account }] = await Promise.all([
+    supabase.from('profiles').select('full_name,bio,created_at,deactivated_at').eq('id', userId).single(),
+    supabase.auth.admin.getUserById(userId),
+  ])
+  if (!row || !account.user) {
     notFound()
   }
+  const profile = { ...row, email: account.user.email ?? '' }
 
   const roles = [membership.role]
 
@@ -76,14 +76,15 @@ export default async function UserDetailPage({ params }: PageProps) {
       )
     `)
       .eq('user_id', userId).eq('tenant_id', tenantId)
-      .order('enrolled_at', { ascending: false }),
+      .order('enrollment_date', { ascending: false }).throwOnError(),
     supabase.from('transactions').select('*')
       .eq('user_id', userId).eq('tenant_id', tenantId)
-      .order('transaction_date', { ascending: false }).limit(10),
+      .order('transaction_date', { ascending: false }).limit(10).throwOnError(),
     supabase.from('lesson_completions').select(`
       completed_at,
-      lesson:lessons (
-        lesson_id,
+      lesson:lessons!inner (
+        id,
+        tenant_id,
         title,
         course:courses (
           course_id,
@@ -91,8 +92,8 @@ export default async function UserDetailPage({ params }: PageProps) {
         )
       )
     `)
-      .eq('user_id', userId).eq('tenant_id', tenantId)
-      .order('completed_at', { ascending: false }).limit(10),
+      .eq('user_id', userId).eq('lesson.tenant_id', tenantId)
+      .order('completed_at', { ascending: false }).limit(10).throwOnError(),
   ])
 
   const isDeactivated = !!profile.deactivated_at
@@ -271,7 +272,7 @@ export default async function UserDetailPage({ params }: PageProps) {
                         <div>
                           <p className="font-medium">{enrollment.course?.title}</p>
                           <p className="text-sm text-muted-foreground">
-                            {t('enrolled', { date: format(new Date(enrollment.enrolled_at), 'P', { locale: dateLocale }) })}
+                            {t('enrolled', { date: format(new Date(enrollment.enrollment_date), 'P', { locale: dateLocale }) })}
                           </p>
                         </div>
                         <Badge

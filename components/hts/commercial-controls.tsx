@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, useState } from 'react'
 import Link from 'next/link'
+import { catalogOrigin } from '@/lib/hts/commercial-catalog'
 
 const selectionEvent = 'hts-compare'
 let fallback: string | undefined
@@ -27,9 +28,10 @@ function useSelection() {
   return { selected, update }
 }
 
-function compareHref(locale: string, selected: string[], query: string) {
+function compareHref(locale: string, selected: string[], query: string, from?: string) {
   const params = new URLSearchParams(query)
   if (selected.length) params.set('equipos', selected.join(','))
+  if (from) params.set('desde', from)
   return `/${locale}/catalogo/comparar` + (params.size ? '?' + params : '')
 }
 
@@ -45,14 +47,16 @@ export function CompareLink({ locale, query, className }: Props & { className: s
 export function ComparePicker({ code, locale, query }: Props & { code: string }) {
   const { selected, update } = useSelection()
   const current = selected.includes(code)
+  const full = !current && selected.length >= 3
   function toggle() {
-    update(current ? selected.filter(item => item !== code) : [...selected.slice(-2), code])
+    update(current ? selected.filter(item => item !== code) : [...selected, code])
   }
   return <>
-    <button type="button" onClick={toggle} aria-pressed={current}>
+    <button type="button" onClick={toggle} aria-pressed={current} disabled={full}>
       {current ? 'Quitar del comparador' : 'Añadir al comparador'}
     </button>
-    {selected.length > 0 && <Link prefetch={false} href={compareHref(locale, selected, query)}>Ver selección ({selected.length})</Link>}
+    {full && <span>Quita un equipo para añadir otro. Puedes comparar hasta tres.</span>}
+    {selected.length > 0 && <Link prefetch={false} href={compareHref(locale, selected, query, code)}>Ver selección ({selected.length})</Link>}
   </>
 }
 
@@ -84,10 +88,11 @@ export function CompareButton({code}:{code:string}){
 export type QuoteItem={code:string;brand:string;model:string;name:string}
 export function Quote({items,locale}:{items:QuoteItem[];locale:string}){
   const [units,setUnits]=useState<Record<string,string>>({})
-  const knownOrigin='https://hts-academy-preview.megamarket-offcial.workers.dev'
+  // Stick to the current deployment. Never put a local lab URL or session data in a quote.
+  const origin=catalogOrigin.startsWith('https://')?catalogOrigin:''
   const valid=items.every(p=>/^[1-9]\d{0,2}$/.test(units[p.code]??'1'))
   const text=encodeURIComponent('Hola, quisiera una cotización para\n'+items.map(p=>
-    (units[p.code]??'1')+' × '+p.name+' · '+p.brand+' '+p.model+' ('+p.code+')\n'+knownOrigin+'/'+locale+'/catalogo/'+p.code).join('\n'))
+    (units[p.code]??'1')+' × '+p.name+' · '+p.brand+' '+p.model+' ('+p.code+')'+(origin?'\n'+origin+'/'+locale+'/catalogo/'+p.code:'')).join('\n'))
   return <div className="hts-quote">
     {items.map(p=><label key={p.code}>Cantidad {items.length>1?p.code:''}
       <input type="number" min="1" max="999" inputMode="numeric" value={units[p.code]??'1'} onChange={e=>setUnits({...units,[p.code]:e.target.value})}/>

@@ -5,7 +5,7 @@ type Query = Record<string, string | string[] | undefined>
 export function catalogSearch(params: Query) {
   const value = (name: string) => {
     const raw = params[name]
-    return typeof raw === 'string' ? raw.trim().slice(0, 120) : ''
+    return typeof raw === 'string' ? raw.trim().slice(0, name === 'type' ? 160 : 120) : ''
   }
   const amount = (key: string) => /^\d{1,9}(?:\.\d{1,2})?$/.test(value(key)) ? Number(value(key)) : null
   return {

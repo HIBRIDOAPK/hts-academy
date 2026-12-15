@@ -6,12 +6,13 @@
  * Files live in the private `lesson-resources` bucket and are signed with the
  * service role, so this function IS the access check: the resource must belong
  * to `tenantId` (and to `lessonId`, when the caller names one), and the caller
- * must be the course's author, an active admin of the school, or hold course
+ * must be its author, an active assigned teacher, an active admin, or hold course
  * access (`has_course_access` — entitlement + the school's access cutoff).
  * Anything else looks like a missing resource or a refusal, never a URL.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { hasCourseAccess } from '@/lib/services/course-access'
+import { canManageCourse } from '@/lib/courses/teacher-access'
 
 /** Seconds a signed URL stays valid. Callers open it right away. */
 export const RESOURCE_URL_TTL_SECONDS = 300
@@ -91,15 +92,22 @@ async function canDownload(
   if (authorId && authorId === userId) return true
 
   // `tenant_users` is authoritative for the role (CLAUDE.md), not a JWT claim.
-  const { data: adminMembership } = await admin
+  const { data: membership, error } = await admin
     .from('tenant_users')
     .select('role')
     .eq('tenant_id', tenantId)
     .eq('user_id', userId)
     .eq('status', 'active')
-    .eq('role', 'admin')
     .maybeSingle()
-  if (adminMembership) return true
+  if (error) return false
+  if (membership?.role === 'admin') return true
+  if (membership?.role === 'teacher') {
+    try {
+      if (await canManageCourse({ courseId, tenantId, userId, role: 'teacher', client: admin })) return true
+    } catch {
+      return false
+    }
+  }
 
   return hasCourseAccess(admin, userId, courseId)
 }

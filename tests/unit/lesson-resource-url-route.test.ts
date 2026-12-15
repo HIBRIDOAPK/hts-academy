@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   auth: null as { user: { id: string }; tenantId: string } | null,
   resources: [] as Row[],
   memberships: [] as Row[],
+  assignments: [] as Row[],
   access: false,
   readError: null as { message: string } | null,
   signError: null as { message: string } | null,
@@ -28,7 +29,9 @@ const state = vi.hoisted(() => ({
 function builder(table: string) {
   const eqs: [string, unknown][] = []
   const source = (): Row[] =>
-    table === 'lesson_resources' ? state.resources : table === 'tenant_users' ? state.memberships : []
+    table === 'lesson_resources' ? state.resources :
+    table === 'tenant_users' ? state.memberships :
+    table === 'course_teacher_assignments' ? state.assignments : []
   const b: Record<string, unknown> = {
     select: () => b,
     eq: (c: string, v: unknown) => (eqs.push([c, v]), b),
@@ -88,6 +91,7 @@ beforeEach(() => {
   state.auth = { user: { id: 'student-1' }, tenantId: TENANT }
   state.resources = [RESOURCE]
   state.memberships = []
+  state.assignments = []
   state.access = false
   state.readError = null
   state.signError = null
@@ -163,6 +167,24 @@ describe('GET /api/lessons/:lessonId/resources/:resourceId/url', () => {
     state.auth = { user: { id: 'admin-1' }, tenantId: TENANT }
     state.memberships = [{ tenant_id: TENANT, user_id: 'admin-1', role: 'admin', status: 'active' }]
     expect((await get(2001, 7)).status).toBe(200)
+  })
+
+  it('checks the active teaching role and the exact school, course, teacher and assignment status', async () => {
+    state.auth = { user: { id: 'teacher-1' }, tenantId: TENANT }
+    const membership = { tenant_id: TENANT, user_id: 'teacher-1', role: 'teacher', status: 'active' }
+    const assignment = { tenant_id: TENANT, teacher_id: 'teacher-1', course_id: 2001, status: 'active' }
+    state.memberships = [membership]
+    for (const mismatch of [{ tenant_id: OTHER_TENANT }, { teacher_id: 'other' }, { course_id: 2002 }, { status: 'inactive' }]) {
+      state.assignments = [{ ...assignment, ...mismatch }]
+      expect((await get(2001, 7)).status).toBe(403)
+    }
+    state.assignments = [assignment]
+    state.memberships = [{ ...membership, status: 'removed' }]
+    expect((await get(2001, 7)).status).toBe(403)
+    expect(state.signed).toEqual([])
+    state.memberships = [membership]
+    expect((await get(2001, 7)).status).toBe(200)
+    expect(state.signed).toHaveLength(1)
   })
 
   it("does not treat a removed admin, a teacher, or another school's admin as an admin", async () => {

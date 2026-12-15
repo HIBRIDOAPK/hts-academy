@@ -19,7 +19,7 @@ export async function buildLight(stage,database,key){
   return '/hts-panel/'+name
  }
  const logo=asset('brand','.webp',await sharp('public/brand/hts-academy-original.png').resize(80,80,{fit:'contain',background:'#00000000'}).webp({lossless:true}).toBuffer())
- const style=text(join(browser,'panel.css')).replaceAll('\r\n','\n')
+ const panelStyle=text(join(browser,'panel.css')).replaceAll('\r\n','\n')
  const hash=value=>createHash('sha256').update(value).digest('base64')
  const icons={}
  for(const name of 'book users file-text bolt settings logout layout-sidebar world sun help bell dashboard bookmark search receipt currency-dollar chart-bar layout'.split(' ')){
@@ -31,11 +31,13 @@ export async function buildLight(stage,database,key){
   'process.env.HTS_PRIVATE_PREVIEW':'"true"','process.env.NEXT_PUBLIC_PLATFORM_DOMAIN':'undefined'
  }}).outputFiles[0].contents)
  const pages={}
- for(const role of ['teacher','student','admin']){
+ for(const page of ['teacher','student','admin','teacher-courses','student-courses']){
+  const role=page.split('-')[0],coursePage=page!==role
+  const style=panelStyle+(coursePage?text(join(root,'courses.css')).replaceAll('\r\n','\n'):'')
   const messages={}
   for(const locale of ['es','en']){
    const obj=JSON.parse(text('messages/'+locale+'.json'))
-   messages[locale]={sidebar:obj.sidebar,tour:obj.dashboard[role]?.tour}
+   messages[locale]={sidebar:obj.sidebar,tour:coursePage?undefined:obj.dashboard[role]?.tour}
   }
   const options={bundle:true,format:'esm',write:false,minify:true,target:'es2022',define:{
    'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify(database),
@@ -43,15 +45,15 @@ export async function buildLight(stage,database,key){
    'process.env.HTS_PRIVATE_PREVIEW':'"true"','process.env.NEXT_PUBLIC_PLATFORM_DOMAIN':'undefined'
   }}
   const result=await build({...options,entryPoints:[join(browser,'dashboard.js')],
-   alias:{'role-view':join(browser,role+'.js')},external:['/hts-panel/*'],
-   define:{...options.define,ICONS:JSON.stringify(icons),STRINGS:JSON.stringify(messages),LOGO:JSON.stringify(logo),ACCOUNT_URL:JSON.stringify(account)}
+   alias:{'role-view':coursePage?join(root,'courses-view.js'):join(browser,role+'.js')},external:['/hts-panel/*'],
+   define:{...options.define,COURSE_PAGE:JSON.stringify(coursePage),ICONS:JSON.stringify(icons),STRINGS:JSON.stringify(messages),LOGO:JSON.stringify(logo),ACCOUNT_URL:JSON.stringify(account)}
   })
   const js=result.outputFiles[0].text
   if(/<\/script/i.test(js))throw Error('Unsafe inline script')
   const html=text(join(browser,'panel.html')).replace('__ROLE__',role)
     .replace('<link rel="stylesheet" href="__STYLE__">',()=>'<style>'+style+'</style>')
     .replace('<script type="module" src="__SCRIPT__"></script>',()=>'<script type="module">'+js+'</script>')
-  pages[role]={html,scriptHash:hash(js),styleHash:hash(style)}
+  pages[page]={html,scriptHash:hash(js),styleHash:hash(style)}
  }
  buildSync({stdin:{contents:'import {dashboardHandler} from "./worker"; export const handle=dashboardHandler('+JSON.stringify(pages)+','+JSON.stringify(database)+');export default {async fetch(r,e){return await handle(r,e)??new Response(null,{status:404})}}',resolveDir:root},
    bundle:true,format:'esm',minify:true,target:'es2022',outfile:join(stage,'bundle','hts-light.js')})

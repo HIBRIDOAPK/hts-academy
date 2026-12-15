@@ -1,23 +1,34 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
 
 const mode = process.argv[2]
-if (mode !== '--smoke' && mode !== '--preview') {
+const pilot = mode === '--isolated-qa' || mode === '--isolated-local'
+const local = mode === '--isolated-local'
+if (!pilot && mode !== '--smoke' && mode !== '--preview') {
   throw new Error('Use --smoke for local CI or --preview for the private Cloudflare Worker')
 }
 
-const preview = mode === '--preview'
+const preview = pilot || mode === '--preview'
 // Explicit release switches only. Smoke builds and unset flags remain closed.
 const admissionsEnabled = preview && process.env.HTS_ADMISSIONS_ENABLED === 'true'
 const activationEnabled = preview && process.env.HTS_MANUAL_ACTIVATION_ENABLED === 'true'
 if (activationEnabled && !admissionsEnabled) throw new Error('HTS activation requires admissions to be enabled')
-const workerName = preview ? 'hts-academy-preview' : 'hts-academy-test'
-const host = preview ? 'hts-academy-preview.megamarket-offcial.workers.dev' : '127.0.0.1:8787'
-const appUrl = `${preview ? 'https' : 'http'}://${host}`
+const workerName = pilot ? 'hts-academy-cpu-qa' : preview ? 'hts-academy-preview' : 'hts-academy-test'
+const host = local ? '127.0.0.1:3521' : pilot ? 'hts-academy-cpu-qa.megamarket-offcial.workers.dev' : preview ? 'hts-academy-preview.megamarket-offcial.workers.dev' : '127.0.0.1:8787'
+const appUrl = `${preview && !local ? 'https' : 'http'}://${host}`
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 
 if (!supabaseUrl || !publishableKey) throw new Error('Missing public Supabase configuration')
-if (preview && supabaseUrl !== 'https://yaygrlfqfkjamlvbdhjq.supabase.co') {
+if (pilot) {
+  const claims = local ? JSON.parse(Buffer.from(publishableKey.split('.')[1], 'base64url')) : null
+  if (local ? (supabaseUrl !== 'http://127.0.0.1:55321' || claims?.role !== 'anon')
+    : (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(supabaseUrl) ||
+       supabaseUrl === 'https://yaygrlfqfkjamlvbdhjq.supabase.co' ||
+       !/^sb_publishable_[\w-]{20,}$/.test(publishableKey))) {
+    throw Error('Isolated staging requires the QA database and its public browser key')
+  }
+}
+if (preview && !pilot && supabaseUrl !== 'https://yaygrlfqfkjamlvbdhjq.supabase.co') {
   throw new Error('The private Worker must use the HTS Academy Supabase project')
 }
 

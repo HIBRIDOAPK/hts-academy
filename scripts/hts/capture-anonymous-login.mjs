@@ -3,10 +3,11 @@ import { extname, join } from 'node:path'
 import { Response as WorkerResponse, Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { loginShell, writeLoginEntry } from './light-login.mjs'
 
-const origin = 'https://hts-academy-preview.megamarket-offcial.workers.dev'
+const previewOrigin = 'https://hts-academy-preview.megamarket-offcial.workers.dev'
 const moduleTypes = { '.js': 'ESModule', '.wasm': 'CompiledWasm', '.css': 'Text' }
 
-export async function captureAnonymousLogin(stage, manifest) {
+export async function captureAnonymousLogin(stage, manifest, target) {
+  const origin = target?.origin ?? previewOrigin
   const bundle = join(stage, 'bundle')
   const files = (await readdir(bundle, { recursive: true, withFileTypes: true })).filter(file =>
     file.isFile() && join(file.parentPath, file.name) !== join(bundle, 'index.js') && moduleTypes[extname(file.name)])
@@ -14,7 +15,7 @@ export async function captureAnonymousLogin(stage, manifest) {
     { path: join(bundle, 'index.js'), type: 'ESModule' },
     ...files.map(file => ({ path: join(file.parentPath, file.name), type: moduleTypes[extname(file.name)] })),
   ]
-  const endpoint = 'https://yaygrlfqfkjamlvbdhjq.supabase.co/rest/v1/hts_commercial_catalog?select=code&published=eq.true&limit=1'
+  const endpoint = (target?.database ?? 'https://yaygrlfqfkjamlvbdhjq.supabase.co') + '/rest/v1/hts_commercial_catalog?select=code&published=eq.true&limit=1'
   const runtime = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1',
     port: 0,
@@ -41,7 +42,7 @@ export async function captureAnonymousLogin(stage, manifest) {
   try {
     await runtime.ready
     const snapshots = []
-    const { entry, publishable } = await writeLoginEntry(stage)
+    const { entry, publishable } = await writeLoginEntry(stage, target)
     for (const locale of ['es', 'en']) {
       const response = await runtime.dispatchFetch(origin + '/' + locale + '/auth/login', {
         headers: { Accept: 'text/html', 'Accept-Language': locale },

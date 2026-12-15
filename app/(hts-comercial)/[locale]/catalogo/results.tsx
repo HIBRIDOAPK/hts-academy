@@ -60,12 +60,15 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
      }
    })
    const id=location.hash.slice(1)
-   if(id&&index.some(p=>p.code===id))requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:'center'}))
+   if(id==='resultados'||index.some(p=>p.code===id))requestAnimationFrame(()=>{
+     if(mounted)(document.getElementById(id)??document.getElementById('resultados'))?.scrollIntoView({block:id==='resultados'?'start':'center'})
+   })
    return ()=>{mounted=false;trigger?.removeEventListener('click',open);window.removeEventListener('popstate',restore)}
  },[index,initial,root])
- useEffect(()=>{if(searching)input.current?.focus()},[searching])
+ useEffect(()=>{if(openSearch&&searching)input.current?.focus()},[openSearch,searching])
  function apply(patch:Partial<CatalogFilters>,replace=false){
    const next={...filters,page:1,...patch}
+   if(next.category!==filters.category)next.type=''
    set(next)
    const serialized=catalogQuery(next)
    const target=root+(serialized?'?'+serialized:'')
@@ -88,13 +91,13 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
   </div>}
   {!!index.length&&<section className={styles.explore}>
    <h2>Por tipo de equipo</h2><div>{all.categories.map(category=>
-     <button key={category} aria-pressed={filters.category===category} onClick={()=>{apply({...empty,category:filters.category===category?'':category});show(false)}}>{category[0]+category.slice(1).toLocaleLowerCase('es').replace(/ups$/,'UPS')}</button>)}</div>
+     <button key={category} aria-pressed={filters.category===category} onClick={()=>{apply({category:filters.category===category?'':category});show(false)}}>{category[0]+category.slice(1).toLocaleLowerCase('es').replace(/ups$/,'UPS')}</button>)}</div>
    {filters.category&&<label>Subcategoría <select value={filters.type} onChange={e=>apply({type:e.target.value})}><option value="">Todas</option>{choices.find(c=>c.key==='type')?.values.map(t=><option key={t}>{t}</option>)}</select></label>}
    {!!all.needs.length&&<><h2>Por necesidad</h2><div>{all.needs.filter(need=>!filters.category||index.some(p=>p.category===filters.category&&p.needs.includes(need))).map(need=>
-    <button key={need} aria-pressed={filters.need===need} onClick={()=>{apply({...empty,category:filters.category,need:filters.need===need?'':need});show(false)}}>{need}</button>)}</div></>}
+    <button key={need} aria-pressed={filters.need===need} onClick={()=>{apply({need:filters.need===need?'':need});show(false)}}>{need}</button>)}</div></>}
   </section>}
   <section id="filtros" hidden={!expanded}>{expanded&&<div className={styles.filters}>
-   {choices.map(({key,values})=>values.length>0&&<label key={key}>{labels[key]}
+   {choices.map(({key,values})=>values.length>0&&!(key==='type'&&filters.category)&&<label key={key}>{labels[key]}
     <select value={filters[key]} onChange={e=>apply({[key]:e.target.value})}><option value="">Todos</option>
      {values.map(v=><option key={v} value={v}>{siteNames[v]||v}</option>)}</select></label>)}
    {all.pen&&<label>Moneda<select value={filters.currency} onChange={e=>apply({currency:e.target.value,min:null,max:null})}><option>USD</option><option>PEN</option></select></label>}

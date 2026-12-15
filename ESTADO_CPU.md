@@ -115,3 +115,9 @@ Con [Workers Free](https://developers.cloudflare.com/workers/platform/limits/), 
 - En ejecución. Compilación de la candidata desde una copia aislada, pruebas de roles, catálogo y gestión académica.
 - Dependencia externa. Solo hay una base de Supabase operativa, sin réplica de ensayo alojada. Se ha solicitado confirmación para el proyecto adicional cotizado a cero y una política de Access exclusiva de ensayo. No se han aplicado cambios de esquema a producción.
 - GitHub. Actions habilitado y 22 flujos registrados, con cero ejecuciones en 327b7096. Ninguna regla de push coincidía con integration/hts-light-b882b044. El flujo CI solo recibe push en master.
+
+### Continuación autorizada del 15 de diciembre
+
+Compilación integrada local completada. En el ensayo de listas y detalle con 16 aperturas, los p75 fueron 329 y 286 ms. El piloto con siete cuentas ejercitó lectura privada por rol, notas, PDF, QR y revocación. Se corrigió la descarga docente y se probó una restricción de reemisión en SQL aislado. La réplica comercial devolvió 327 imágenes decodificables. No son mediciones remotas.
+
+El propietario autorizó QA gratuito. Supabase volvió a cotizar cero por mes, pero rechazó crear el proyecto por el máximo de dos proyectos gratuitos activos. Ningún proyecto ha sido pausado. Continúa la integración y la protección del Worker de ensayo.

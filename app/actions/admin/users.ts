@@ -36,7 +36,7 @@ async function clearTenantClaim(
 }
 
 /**
- * Updates user roles. Replaces all existing roles with the provided ones.
+ * Set the single active role for this school only.
  */
 export async function updateUserRoles(
   userId: string,
@@ -46,78 +46,39 @@ export async function updateUserRoles(
     await verifyAdminAccess()
 
     const tenantId = await getCurrentTenantId()
-    const isSuperAdminUser = await isSuperAdmin()
-
-    if (!userId) {
-      throw new Error('User ID is required')
+    const actorId = await getCurrentUserId()
+    if (!actorId || !userId || actorId === userId) {
+      throw new Error('No puedes modificar tu propio rol.')
     }
-
-    if (!Array.isArray(roles)) {
-      throw new Error('Roles must be an array')
+    if (!Array.isArray(roles) || roles.length !== 1 || !['admin', 'teacher', 'student'].includes(roles[0])) {
+      throw new Error('Selecciona un único rol válido para esta institución.')
     }
-
     const adminClient = createAdminClient()
-
-    // Verify user belongs to current tenant (unless super_admin)
-    if (!isSuperAdminUser) {
-      const { data: tenantUser, error: verifyError } = await adminClient
-        .from('tenant_users')
-        .select('tenant_id')
-        .eq('user_id', userId)
-        .eq('tenant_id', tenantId)
-        .single()
-
-      if (verifyError || !tenantUser) {
-        throw new Error('User not found or access denied')
-      }
-    }
-
-    // Guard: prevent demoting the last admin in the tenant
-    const wasAdmin = await (async () => {
-      const { data } = await adminClient
-        .from('tenant_users')
-        .select('role')
-        .eq('user_id', userId)
-        .eq('tenant_id', tenantId)
-        .single()
-      return data?.role === 'admin'
-    })()
-
-    if (wasAdmin && !roles.includes('admin')) {
-      const { count: adminCount } = await adminClient
-        .from('tenant_users')
-        .select('*', { count: 'exact', head: true })
-        .eq('tenant_id', tenantId)
-        .eq('role', 'admin')
-        .eq('status', 'active')
-
-      if ((adminCount ?? 0) <= 1) {
-        throw new Error('Cannot remove the last admin. Promote another user to admin first.')
-      }
-    }
-
-    // Delete existing roles
-    const { error: deleteError } = await adminClient
-      .from('user_roles')
-      .delete()
-      .eq('user_id', userId)
+    const { data: members, error } = await adminClient
+      .from('tenant_users')
+      .select('user_id,role')
       .eq('tenant_id', tenantId)
+      .eq('status', 'active')
+      .in('user_id', [actorId, userId])
+    const current = members?.find(row => row.user_id === userId)
+    if (error || !current || !members?.some(row => row.user_id === actorId && row.role === 'admin')) {
+      throw new Error('No se encontró la membresía activa o no tienes permiso.')
+    }
+    if (current.role === roles[0]) return { success: true }
 
-    if (deleteError) throw deleteError
-
-    // Insert new roles
-    if (roles.length > 0) {
-      const { error: insertError } = await adminClient
-        .from('user_roles')
-        .insert(
-          roles.map(role => ({
-            user_id: userId,
-            role: role,
-            tenant_id: tenantId
-          }))
-        )
-
-      if (insertError) throw insertError
+    // A second active administrator (the caller) is required to demote an admin.
+    // Never write global user_roles. The scoped membership has exactly one role.
+    const { data: changed, error: updateError } = await adminClient
+      .from('tenant_users')
+      .update({ role: roles[0] })
+      .eq('tenant_id', tenantId)
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .eq('role', current.role)
+      .select('role')
+      .single()
+    if (updateError || changed?.role !== roles[0]) {
+      throw new Error('No se pudo guardar el rol. Actualiza la ficha e inténtalo de nuevo.')
     }
 
     // Create notification for user
@@ -125,7 +86,7 @@ export async function updateUserRoles(
       admin: adminClient,
       tenantId,
       userId,
-      actorId: await getCurrentUserId(),
+      actorId,
       kind: 'roleChanged',
       link: '/dashboard',
     })

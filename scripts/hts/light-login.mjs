@@ -7,22 +7,24 @@ import { fileURLToPath } from 'node:url'
 
 // Reuse the exact public config already emitted by this build. Never read a
 // deployment secret or copy bindings into a browser asset.
-export async function writeLoginEntry(stage) {
+export async function writeLoginEntry(stage, target) {
   const dir = join(stage, 'assets', '_next', 'static', 'chunks')
+  const database = target?.database ?? 'https://yaygrlfqfkjamlvbdhjq.supabase.co'
   const keys = new Set()
   for (const file of await readdir(dir)) {
     if (!file.endsWith('.js')) continue
     const js = await readFile(join(dir,file),'utf8')
-    if (js.includes('https://yaygrlfqfkjamlvbdhjq.supabase.co')) {
+    if (js.includes(database)) {
+      if (target && js.includes(target.key)) keys.add(target.key)
       for (const key of js.match(/sb_publishable_[a-zA-Z0-9_-]{20,}/g) ?? []) keys.add(key)
     }
   }
-  if (keys.size !== 1) throw Error('Expected one HTS publishable key')
+  if (keys.size !== 1 || (target && !keys.has(target.key))) throw Error('Expected one HTS publishable key')
   const result = await build({
     entryPoints:[fileURLToPath(new URL('./login-browser.ts',import.meta.url))],
     write:false, bundle:true, minify:true, platform:'browser', target:'es2020',
     define:{
-      'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify('https://yaygrlfqfkjamlvbdhjq.supabase.co'),
+      'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(database),
       'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_OR_ANON_KEY':JSON.stringify([...keys][0]),
       'process.env.NEXT_PUBLIC_PLATFORM_DOMAIN':'undefined',
       'process.env.HTS_PRIVATE_PREVIEW':'"true"',
