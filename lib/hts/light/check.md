@@ -1,0 +1,5 @@
+# Integración aislada
+
+No hay rutas públicas ni despliegue automático. Entregar el Worker únicamente mediante la entrada de integración, detrás del mismo origen privado. Configurar ORIGIN y SUPABASE_URL de ensayo de forma fija, TENANT_ID, PUBLIC_KEY publicable, ACCESS_ISSUER (origen https del equipo de Access), ACCESS_AUD (aplicación administrativa) y LIGHT_ENABLED. Proteger con la misma política de Access tanto el documento administrativo como su API. No utilizar secretos del laboratorio, nombres de host seleccionados por el visitante ni credenciales de producción.
+
+La función identity.sql es una propuesta para el proyecto aislado. Requiere revisar el esquema y aplicar la función expresamente. No está en el directorio de migraciones automáticas. La integración falla cerrada si no existe la función o el usuario no tiene sesión y membresía vigentes. Para retirar el piloto desactivar LIGHT_ENABLED y conservar el manejador anterior. Tras comprobar que no quedan consumidores, en el entorno de ensayo se puede retirar únicamente public.hts_current_session().
