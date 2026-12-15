@@ -11,7 +11,7 @@ async function admin(r: Request, env: Bindings) {
       count(members+'student'),count(members+'teacher'),count(courses+'published'),count(courses+'draft'),
       count('payment_requests?select=*&'+scope+'&status=in.(pending,contacted,payment_received)')
     ])
-    return Response.json({role:'admin',user,students,teachers,published,drafts,payments},{headers:safe})
+    return Response.json({role:'admin',admissions:env.HTS_PRIVATE_PREVIEW==='true'&&env.HTS_ADMISSIONS_ENABLED==='true',user,students,teachers,published,drafts,payments},{headers:safe})
   }catch{return fail(503)}
 }
 export default {fetch:admin}

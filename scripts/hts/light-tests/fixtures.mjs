@@ -55,7 +55,7 @@ const outboundService=async request=>{
 }
 const config=source=>convertV4MiniflareOptions({host:'127.0.0.1',port:0,cf:false,workers:[{
  outboundService,name:'cpu-lab',routes:['127.0.0.1/*'],modules:[{path:join(bundle,'probe.js'),contents:source,type:'ESModule'}],
- modulesRoot:bundle,compatibilityDate:'2026-11-29',bindings:{ORIGIN:origin,SUPABASE_URL:dbURL,PUBLIC_KEY:env.LAB_ANON,TENANT_ID:tenant,LIGHT_ENABLED:'true',ACCESS_ISSUER:issuer,ACCESS_AUD:audience}
+ modulesRoot:bundle,compatibilityDate:'2026-11-29',bindings:{ORIGIN:origin,SUPABASE_URL:dbURL,PUBLIC_KEY:env.LAB_ANON,TENANT_ID:tenant,LIGHT_ENABLED:'true',HTS_ADMISSIONS_ENABLED:'true',HTS_PRIVATE_PREVIEW:'true',ACCESS_ISSUER:issuer,ACCESS_AUD:audience}
 }]})
 const fixture=[]
 async function newUser(role,n){const user=await account(role,n);fixture.push(user);return user}

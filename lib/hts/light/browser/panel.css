@@ -37,3 +37,16 @@ article,section{background:var(--card);padding:18px;border-radius:12px;min-width
 
 
 #closeMenu{position:absolute;top:13px;right:10px;font-size:18px}@media(min-width:768px){#closeMenu{display:none}}.away{visibility:hidden}
+
+
+#checklist progress{height:14px;margin:12px 0;accent-color:var(--muted)}
+#checklist .done{text-decoration:line-through;opacity:.78}
+#checklist p{text-align:center;border-top:1px solid var(--line);padding-top:20px;margin:14px auto}
+#courses>h2:first-child{display:inline-block}#courses>h2:first-child+a{float:right}
+[data-role=student] #courses .description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-role=student] #activity h2:not(:first-child){border-top:1px solid var(--line);margin-top:24px;padding-top:24px}
+.empty{text-align:center;padding:46px 0}.finished{margin-top:24px}
+[data-role=student] .stats{row-gap:8px;margin-bottom:18px}
+[data-role=student] .stats article:last-child{order:-1}
+[data-role=student] .grid{margin-top:18px}
+[data-role=student] #courses .entry{margin-top:8px}

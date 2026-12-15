@@ -19,3 +19,8 @@ La petición de 8,822 ms fue la primera en una instancia con 19,928 ms de inicia
 Base de identidad 16528faa. La plantilla y el código por rol ya no importan el laboratorio. Se comparte el menú con la barra original. Worker listo para conectar detrás de la bandera. El paquete de sesión se solicita al ejecutar funciones que lo necesitan. Se corrigió el cierre del menú en móvil. Las 36 aperturas locales verificaron datos visibles y menú con JWT de Supabase local. Perfil, tema, avisos y cierre de sesión probados por rol. Guía y persistencia de lista probadas en estudiante y docente. Capturas originales y candidatas a 360, 390, 430, 768, 1366 y 1920 px. Los datos y credenciales de prueba permanecen fuera del código distribuible.
 
 Pendientes revisar las diferencias de las capturas, validar integración con el manejador de respaldo, paridad completa y aceptación remota. La migración de rutas posteriores depende de estas comprobaciones. No promover.
+
+
+## Integración de ensayo · Etapa A, revisión 3
+
+Sobre 7c9ba432. Adaptador opcional scripts/hts/light-entry.mjs y preparación de entorno QA deshabilitada de origen. Comparación con el manejador anterior en local, 12 transiciones. En la prueba inicial falló la apertura de curso del estudiante porque el adaptador de pruebas bloqueaba has_course_access. Se autorizó únicamente esa lectura de curso y la comprobación corregida llegó al curso en 2147 ms. La lista docente tardó 2127 ms y la de estudiantes 1344 ms. Los recorridos heredados superan ampliamente los objetivos. La lección produjo EvalError en el SSR de MDX del paquete anterior. Siguiente paso guardar la corrección puntual probada y ejecutar controles de consolidación.

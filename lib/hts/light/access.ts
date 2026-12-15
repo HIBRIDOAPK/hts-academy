@@ -2,6 +2,8 @@ import {sessionToken} from './session'
 import {accessGranted} from './cloudflare'
 
 export type Bindings={
+  HTS_ADMISSIONS_ENABLED?:string
+  HTS_PRIVATE_PREVIEW?:string
   LIGHT_ENABLED:string
   ORIGIN:string
   SUPABASE_URL:string
