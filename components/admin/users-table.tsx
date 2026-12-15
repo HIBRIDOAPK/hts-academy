@@ -55,7 +55,7 @@ interface Profile {
   email: string
   full_name: string | null
   created_at: string
-  deactivated_at: string | null
+  isDeactivated: boolean
 }
 
 interface UsersTableProps {
@@ -64,6 +64,7 @@ interface UsersTableProps {
   enrollmentCounts: Map<string, number>
   /** Members whose `tenant_users.status` is `banned` (#892). */
   bannedIds: Set<string>
+  privatePreview: boolean
 }
 
 type UserStatus = 'active' | 'deactivated' | 'banned'
@@ -89,7 +90,7 @@ const sortHeader = () => (
   </DataTableColumnHeader>
 )
 
-export function UsersTable({ profiles, rolesMap, enrollmentCounts, bannedIds }: UsersTableProps) {
+export function UsersTable({ profiles, rolesMap, enrollmentCounts, bannedIds, privatePreview }: UsersTableProps) {
   const t = useTranslations('dashboard.admin.users.table')
   const locale = useLocale()
   const [selectedUser, setSelectedUser] = useState<{
@@ -112,7 +113,7 @@ export function UsersTable({ profiles, rolesMap, enrollmentCounts, bannedIds }: 
           enrollments: enrollmentCounts.get(profile.id) || 0,
           status: bannedIds.has(profile.id)
             ? 'banned'
-            : profile.deactivated_at
+            : profile.isDeactivated
               ? 'deactivated'
               : 'active',
           createdAt: profile.created_at,
@@ -219,7 +220,7 @@ export function UsersTable({ profiles, rolesMap, enrollmentCounts, bannedIds }: 
               >
                 {t('actions.view')}
               </Button>
-              <DropdownMenu>
+              {!(privatePreview && user.status === 'deactivated') && <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
                     <Button variant="ghost" size="icon" aria-label={t('actions.more')}>
@@ -239,13 +240,13 @@ export function UsersTable({ profiles, rolesMap, enrollmentCounts, bannedIds }: 
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
-              </DropdownMenu>
+              </DropdownMenu>}
             </div>
           )
         },
       },
     ],
-    [t, locale],
+    [t, locale, privatePreview],
   )
 
   const roleOptions = (['admin', 'teacher', 'student', 'noRoles'] as const).map((r) => ({

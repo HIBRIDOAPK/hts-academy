@@ -43,6 +43,9 @@ export const routes = {
   resource: require('../../../app/api/lessons/[lessonId]/resources/[resourceId]/url/route.ts').GET,
   upload: require('../../../app/actions/teacher/lesson-resources.ts').uploadLessonResource,
   roles: require('../../../app/actions/admin/users.ts').updateUserRoles,
+  deactivate: require('../../../app/actions/admin/users.ts').deactivateUser,
+  reactivate: require('../../../app/actions/admin/users.ts').reactivateUser,
+  joinSchool: require('../../../lib/tenant/join-school.ts').joinSchool,
   verify: require('../../../app/api/certificates/verify/[code]/route.ts').GET,
   certificate: require('../../../app/api/certificates/[id]/route.ts').GET,
 }

@@ -38,7 +38,7 @@ export default async function AdminUsersPage() {
     .select('user_id, role, status')
     .eq('tenant_id', tenantId)
     // Banned members stay on the list (#892) so an admin can find and lift the ban.
-    .in('status', ['active', 'banned'])
+    .in('status', privatePreview ? ['active', 'banned', 'deactivated'] : ['active', 'banned'])
 
   const memberUserIds = [...new Set((tenantMembers ?? []).map((m) => m.user_id).filter(Boolean))]
 
@@ -59,7 +59,14 @@ export default async function AdminUsersPage() {
   ])
 
   // The email sweep now overlaps profile and enrollment reads. Only emails for tenant members are retained.
-  const profiles = (rawProfiles || []).map((p) => ({ ...p, email: emailMap.get(p.id) || '' }))
+  const deactivatedIds = new Set((tenantMembers ?? []).filter(m => m.status === 'deactivated').map(m => m.user_id))
+  const profiles = (rawProfiles || []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    created_at: p.created_at,
+    email: emailMap.get(p.id) || '',
+    isDeactivated: privatePreview ? deactivatedIds.has(p.id) : !!p.deactivated_at,
+  }))
 
   // Build roles map from tenant_users (authoritative for this tenant)
   const rolesMap = new Map<string, string[]>()
@@ -115,7 +122,7 @@ export default async function AdminUsersPage() {
               <IconShield className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
             </div>
             <p className="mt-3 text-2xl font-bold tracking-tight">
-              {Array.from(rolesMap.values()).filter((roles) => roles.includes('teacher')).length}
+              {tenantMembers?.filter(m => m.status === 'active' && m.role === 'teacher').length ?? 0}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{t('stats.teachers')}</p>
           </CardContent>
@@ -127,7 +134,7 @@ export default async function AdminUsersPage() {
               <IconUser className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
             </div>
             <p className="mt-3 text-2xl font-bold tracking-tight">
-              {Array.from(rolesMap.values()).filter((roles) => roles.includes('student')).length}
+              {tenantMembers?.filter(m => m.status === 'active' && m.role === 'student').length ?? 0}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{t('stats.students')}</p>
           </CardContent>
@@ -144,6 +151,7 @@ export default async function AdminUsersPage() {
             rolesMap={rolesMap}
             enrollmentCounts={enrollmentCounts}
             bannedIds={bannedIds}
+            privatePreview={privatePreview}
           />
         </CardContent>
       </Card>

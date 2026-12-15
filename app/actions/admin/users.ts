@@ -7,6 +7,7 @@ import { isSuperAdmin } from '@/lib/supabase/get-user-role'
 import { reconcileAccessCutoffSafely } from '@/lib/billing/access-cutoff'
 import { normalizeBanReason } from '@/lib/tenant/ban'
 import { notifyMember } from '@/lib/notifications/member-notice'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 /**
  * Drop this school's `tenant_id` stamp from a user who just left it (removed
@@ -109,12 +110,7 @@ export async function updateUserRoles(
  *
  * The cutoff email tells an over-limit school to remove members, and
  * `countTenantUsage` counts `tenant_users` rows with `role = 'student'` and
- * `status = 'active'` — but until now nothing in the app could change that.
- * `deactivateUser` below only stamps `profiles.deactivated_at`, a column read
- * nowhere except the admin users screens, so a "deactivated" student still
- * counted against the plan limit and still held their membership. This is the
- * action that actually reduces usage, and therefore the one that can lift a
- * cutoff.
+ * `status = 'active'`. Removal releases a seat and reconciles the cutoff.
  *
  * The row is kept with `status = 'removed'` rather than deleted: it preserves
  * `joined_at` history, keeps the FK-owned rows (gamification profile, roles)
@@ -335,128 +331,86 @@ export async function liftTenantBan(userId: string): Promise<ActionResult> {
   }
 }
 
-/**
- * Deactivates a user account
- */
-export async function deactivateUser(
+/** HTS access follows the membership, including for an already signed-in user. */
+async function setUserActivation(
   userId: string,
+  kind: 'deactivated' | 'reactivated',
   reason?: string
 ): Promise<ActionResult> {
   try {
     await verifyAdminAccess()
-
     const tenantId = await getCurrentTenantId()
-    const isSuperAdminUser = await isSuperAdmin()
-
-    if (!userId) {
-      throw new Error('User ID is required')
-    }
+    const actorId = await getCurrentUserId()
+    if (!userId) throw new Error('User ID is required')
 
     const adminClient = createAdminClient()
-
-    // Verify user belongs to current tenant (unless super_admin)
-    if (!isSuperAdminUser) {
-      const { data: tenantUser, error: verifyError } = await adminClient
+    const deactivate = kind === 'deactivated'
+    if (isHtsPrivatePreview()) {
+      if (!actorId || actorId === userId) throw new Error('No puedes cambiar tu propio acceso.')
+      const { data: actor, error: actorError } = await adminClient
         .from('tenant_users')
-        .select('tenant_id')
-        .eq('user_id', userId)
+        .select('user_id')
         .eq('tenant_id', tenantId)
+        .eq('user_id', actorId)
+        .eq('role', 'admin')
+        .eq('status', 'active')
         .single()
+      if (actorError || !actor) throw new Error('No tienes permiso para cambiar el acceso.')
 
-      if (verifyError || !tenantUser) {
-        throw new Error('User not found or access denied')
+      // Compare the previous status in the write. Never reinstate removed or banned users.
+      const { data: changed, error } = await adminClient
+        .from('tenant_users')
+        .update({ status: deactivate ? 'deactivated' : 'active' })
+        .eq('tenant_id', tenantId)
+        .eq('user_id', userId)
+        .neq('user_id', actorId)
+        .eq('status', deactivate ? 'active' : 'deactivated')
+        .select('user_id')
+        .single()
+      if (error || !changed) throw new Error('No se pudo cambiar el acceso. Actualiza la ficha e inténtalo de nuevo.')
+    } else {
+      // Preserve the existing account-level behavior outside the private HTS deployment.
+      if (!(await isSuperAdmin())) {
+        const { data: tenantUser, error } = await adminClient
+          .from('tenant_users')
+          .select('tenant_id')
+          .eq('user_id', userId)
+          .eq('tenant_id', tenantId)
+          .single()
+        if (error || !tenantUser) throw new Error('User not found or access denied')
       }
+      const { error } = await adminClient
+        .from('profiles')
+        .update({ deactivated_at: deactivate ? new Date().toISOString() : null })
+        .eq('id', userId)
+      if (error) throw error
     }
 
-    // Update profile to mark as deactivated
-    const { error: updateError } = await adminClient
-      .from('profiles')
-      .update({ deactivated_at: new Date().toISOString() })
-      .eq('id', userId)
-
-    if (updateError) throw updateError
-
-    // Create notification for user
     await notifyMember({
       admin: adminClient,
       tenantId,
       userId,
-      actorId: await getCurrentUserId(),
-      kind: 'deactivated',
+      actorId,
+      kind,
       reason,
       link: '/dashboard',
     })
-
     revalidatePath('/dashboard/admin/users')
     revalidatePath(`/dashboard/admin/users/${userId}`)
-
     return { success: true }
   } catch (error) {
-    console.error('Deactivate user failed:', error)
+    console.error('User activation change failed:', error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Failed to deactivate user'
+      error: error instanceof Error ? error.message : 'Failed to change user access'
     }
   }
 }
 
-/**
- * Reactivates a deactivated user account
- */
+export async function deactivateUser(userId: string, reason?: string): Promise<ActionResult> {
+  return setUserActivation(userId, 'deactivated', reason)
+}
+
 export async function reactivateUser(userId: string): Promise<ActionResult> {
-  try {
-    await verifyAdminAccess()
-
-    const tenantId = await getCurrentTenantId()
-    const isSuperAdminUser = await isSuperAdmin()
-
-    if (!userId) {
-      throw new Error('User ID is required')
-    }
-
-    const adminClient = createAdminClient()
-
-    // Verify user belongs to current tenant (unless super_admin)
-    if (!isSuperAdminUser) {
-      const { data: tenantUser, error: verifyError } = await adminClient
-        .from('tenant_users')
-        .select('tenant_id')
-        .eq('user_id', userId)
-        .eq('tenant_id', tenantId)
-        .single()
-
-      if (verifyError || !tenantUser) {
-        throw new Error('User not found or access denied')
-      }
-    }
-
-    // Update profile to remove deactivation
-    const { error: updateError } = await adminClient
-      .from('profiles')
-      .update({ deactivated_at: null })
-      .eq('id', userId)
-
-    if (updateError) throw updateError
-
-    // Create notification for user
-    await notifyMember({
-      admin: adminClient,
-      tenantId,
-      userId,
-      actorId: await getCurrentUserId(),
-      kind: 'reactivated',
-      link: '/dashboard',
-    })
-
-    revalidatePath('/dashboard/admin/users')
-    revalidatePath(`/dashboard/admin/users/${userId}`)
-
-    return { success: true }
-  } catch (error) {
-    console.error('Reactivate user failed:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Failed to reactivate user'
-    }
-  }
+  return setUserActivation(userId, 'reactivated')
 }

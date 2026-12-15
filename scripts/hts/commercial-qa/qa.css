@@ -1,0 +1,12 @@
+#qa-catalog { display: contents; }
+.qa-note { padding: .62rem max(5vw,1.125rem); background: #fff3d8; color: #5e4619; font-size: .85rem; }
+.qa-preview { flex-basis: 100%; min-width: 0; }
+.qa-preview summary { cursor: pointer; width: fit-content; padding: .62rem .9rem; background: var(--navy); color: white; border-radius: .4rem; }
+.qa-preview p { white-space: pre-wrap; padding: .85rem 0; overflow-wrap: anywhere; }
+.catalog .qa-link { overflow-wrap: anywhere; font-size: .85rem; }
+.photo,.detailPhoto { position: relative; }
+.photo::after,.detailPhoto::after { content: "Imagen de prueba"; position: absolute; bottom: 0; background: #fff; color: #526275; padding: .1rem .35rem; font-size: .72rem; }
+.catalog .photo img,.catalog .detailPhoto img { width: 84px; height: 84px; max-width: 100%; }
+.catalog .photo { min-height: 8rem; }
+.catalog .detailPhoto { aspect-ratio: 1.5; }
+.catalog .detail,.catalog .detailPhoto { min-width: 0; }

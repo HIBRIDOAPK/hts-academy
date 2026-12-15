@@ -18,6 +18,7 @@ import {
 import { UserActions } from '@/components/admin/user-actions'
 import {getCurrentTenantId, getCurrentUserId } from '@/lib/supabase/tenant'
 import { AdminBreadcrumb } from '@/components/admin/admin-breadcrumb'
+import { isHtsPrivatePreview } from '@/lib/themes/hts-preview'
 
 interface PageProps {
   params: Promise<{ userId: string; locale: string }>
@@ -38,6 +39,7 @@ export default async function UserDetailPage({ params }: PageProps) {
 
   await verifyAdminAccess()
   const tenantId = await getCurrentTenantId()
+  const privatePreview = isHtsPrivatePreview()
 
   // Verify user belongs to this tenant
   const { data: membership } = await supabase
@@ -46,7 +48,7 @@ export default async function UserDetailPage({ params }: PageProps) {
     .eq('user_id', userId)
     .eq('tenant_id', tenantId)
     // A banned member stays reachable (#892) — this page is where the ban is lifted.
-    .in('status', ['active', 'banned'])
+    .in('status', privatePreview ? ['active', 'banned', 'deactivated'] : ['active', 'banned'])
     .single()
 
   if (!membership) {
@@ -96,7 +98,7 @@ export default async function UserDetailPage({ params }: PageProps) {
       .order('completed_at', { ascending: false }).limit(10).throwOnError(),
   ])
 
-  const isDeactivated = !!profile.deactivated_at
+  const isDeactivated = privatePreview ? membership.status === 'deactivated' : !!profile.deactivated_at
   const isBanned = membership.status === 'banned'
 
   return (
@@ -130,6 +132,7 @@ export default async function UserDetailPage({ params }: PageProps) {
               userName={profile.full_name || profile.email}
               currentRoles={roles}
               isDeactivated={isDeactivated}
+              privatePreview={privatePreview}
               isBanned={isBanned}
             />
           </div>
@@ -232,9 +235,11 @@ export default async function UserDetailPage({ params }: PageProps) {
                 ) : isDeactivated ? (
                   <div>
                     <Badge variant="destructive" className="mb-2">{t('statusDeactivated')}</Badge>
-                    <p className="text-sm text-muted-foreground">
-                      {t('statusDeactivatedDesc', { date: format(new Date(profile.deactivated_at!), 'P', { locale: dateLocale }) })}
-                    </p>
+                    {!privatePreview && profile.deactivated_at && (
+                      <p className="text-sm text-muted-foreground">
+                        {t('statusDeactivatedDesc', { date: format(new Date(profile.deactivated_at), 'P', { locale: dateLocale }) })}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div>

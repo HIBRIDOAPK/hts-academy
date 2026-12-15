@@ -22,6 +22,7 @@ interface UserActionsProps {
   userName: string
   currentRoles: string[]
   isDeactivated: boolean
+  privatePreview: boolean
   /** `tenant_users.status = 'banned'` for this school (#892). */
   isBanned?: boolean
 }
@@ -31,6 +32,7 @@ export function UserActions({
   userName,
   currentRoles,
   isDeactivated,
+  privatePreview,
   isBanned = false,
 }: UserActionsProps) {
   const t = useTranslations('dashboard.admin.users.actions')
@@ -44,10 +46,7 @@ export function UserActions({
   const router = useRouter()
 
   /**
-   * Removal is the only one of these three actions that changes what the school
-   * owes (#550): `countTenantUsage` counts active `tenant_users` rows, so this
-   * is what can bring an over-limit school back under its plan and lift an
-   * access cutoff. Deactivation, despite the name, only stamps the profile.
+   * Removal releases an active seat and can lift a billing cutoff (#550).
    */
   const handleRemove = async () => {
     setLoading(true)
@@ -143,6 +142,11 @@ export function UserActions({
             >
               <IconCheck className="mr-2 h-4 w-4" />
               {t('liftBan')}
+            </DropdownMenuItem>
+          ) : privatePreview && isDeactivated ? (
+            <DropdownMenuItem onClick={() => setShowReactivateDialog(true)}>
+              <IconCheck className="mr-2 h-4 w-4" />
+              {t('reactivate')}
             </DropdownMenuItem>
           ) : (
             <>

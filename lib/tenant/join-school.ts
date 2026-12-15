@@ -72,6 +72,11 @@ export async function joinSchool({
     return { ok: false, code: 'banned', error: BANNED_MESSAGE }
   }
 
+  // Only the school administrator may undo a private HTS deactivation.
+  if (process.env.HTS_PRIVATE_PREVIEW === 'true' && existingMembership?.status === 'deactivated') {
+    return { ok: false, code: 'failed', error: 'HTS Academy: solicita la reactivación a tu institución.' }
+  }
+
   if (existingMembership?.status === 'active') {
     return { ok: false, code: 'already_member', error: 'You are already a member of this school' }
   }

@@ -3,10 +3,12 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
-const api=readFileSync(join(process.env.CPU_WORK,'candidate','bundle','hts-light.js'),'utf8')
-const mf=new Miniflare(config(api))
-const worker=await mf.getWorker('cpu-lab')
-const people=[],results={source:'local Supabase + workerd, synthetic accounts, local Access signer',groups:[],guards:[]}
+const integrated=process.argv.includes('--integrated')
+const site=integrated?await (await import('./integrated.mjs')).startPilot():null
+const api=integrated?null:readFileSync(join(process.env.CPU_WORK,'candidate','bundle','hts-light.js'),'utf8')
+const mf=integrated?null:new Miniflare(config(api))
+const worker=site?.entry??await mf.getWorker('cpu-lab')
+const people=[],results={integrated,source:'local Supabase + workerd, synthetic accounts, local Access signer',groups:[],guards:[]}
 const record=()=>save('registros/concurrency.json',results)
 async function prepare(id){
  const role=['teacher','student','admin','teacher','student'][(id-1)%5]
@@ -38,11 +40,12 @@ async function read(person){
 try{
  for(const size of [1,5,10,25]){
   while(people.length<size)people.push(await prepare(people.length+1))
-  reads.length=0
+  const queries=site?.reads??reads
+  queries.length=0
   const start=performance.now()
   const requests=await Promise.all(people.map(read))
   const times=requests.map(t=>t.ms).sort((a,b)=>a-b)
-  const group={size,elapsed:Math.round(performance.now()-start),reads:reads.length,valid:requests.filter(x=>x.valid).length,
+  const group={size,elapsed:Math.round(performance.now()-start),reads:queries.length,valid:requests.filter(x=>x.valid).length,
    p50:times[Math.ceil(size*.5)-1],p75:times[Math.ceil(size*.75)-1],p95:times[Math.ceil(size*.95)-1],max:times.at(-1),requests}
   results.groups.push(group);record()
   console.log(size,group.valid,group.p75,group.max)
@@ -67,8 +70,11 @@ try{
   const refreshed=check(await second.sdk.auth.refreshSession())
   const claims=JSON.parse(Buffer.from(refreshed.session.access_token.split('.')[1],'base64url'))
   assert.equal(claims.tenant_id,other)
-  const cross=await worker.fetch(origin+'/api/hts/student-summary',{headers:{authorization:'Bearer '+refreshed.session.access_token,'x-tenant-id':tenant}})
+  const cross=await worker.fetch(origin+'/api/hts/student-summary',{headers:{...access,authorization:'Bearer '+refreshed.session.access_token,'x-tenant-id':tenant}})
   assert.equal(cross.status,403)
   results.guards.push('cross-institution session denied despite dual membership')
  }
-}finally{record();await mf.dispose();await cleanup()}
+ assert.deepEqual(results.groups.map(g=>g.valid),[1,5,10,25])
+ assert(results.groups.every(g=>g.reads===g.size))
+ if(site)assert.deepEqual(site.errors,[])
+}finally{record();await cleanup();if(site)await site.close();else await mf.dispose()}

@@ -2,7 +2,7 @@
 // Access issuer is simulated. Do not run on a public interface or a remote DB.
 import {access,outboundService as keys,origin,dbURL,Miniflare,convertV4MiniflareOptions,MFResponse,tenant} from './fixtures.mjs'
 import {join,extname} from 'node:path'
-import {readdirSync,existsSync} from 'node:fs'
+import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
@@ -57,6 +57,18 @@ export async function startPilot({light=true}={}){
       if(!['GET','HEAD'].includes(req.method)){
         const parts=[];for await(const part of req)parts.push(part)
         options.body=Buffer.concat(parts)
+      }
+      // Mirror only the immutable files that Cloudflare serves ahead of the Worker.
+      if (['GET','HEAD'].includes(req.method) && /^\/(?:_next\/static|hts-panel)\/[\w./-]+$/.test(url.pathname)
+          && !url.pathname.includes('..')) {
+        const file=join(dir,'assets',url.pathname.slice(1))
+        const type={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml',
+          '.png':'image/png','.woff2':'font/woff2','.woff':'font/woff'}[extname(file)]
+        if(type&&existsSync(file)){
+          res.writeHead(200,{'Content-Type':type,'Cache-Control':'public, max-age=86400'})
+          res.end(req.method==='HEAD'?undefined:readFileSync(file))
+          return
+        }
       }
       const response=await entry.fetch(url.href,options)
       const h=Object.fromEntries(response.headers)
