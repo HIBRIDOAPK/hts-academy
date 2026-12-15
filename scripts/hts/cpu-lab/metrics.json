@@ -1,0 +1,864 @@
+{
+  "version": "853ce06f-2658-4edc-9faf-088c74caa461",
+  "units": "ms except bytes, counts and sample interval",
+  "groups": {
+    "first": {
+      "requests": 1,
+      "valid": 1,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 1,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 1,
+        "min": 4,
+        "mean": 4,
+        "p50": 4,
+        "p75": 4,
+        "p95": 4,
+        "max": 4,
+        "sum": 4
+      },
+      "cpuMissingTailRecovered": {
+        "n": 1,
+        "min": 4,
+        "mean": 4,
+        "p50": 4,
+        "p75": 4,
+        "p95": 4,
+        "max": 4,
+        "sum": 4
+      },
+      "cpuTail": null,
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 4.23,
+        "mean": 4.23,
+        "p50": 4.23,
+        "p75": 4.23,
+        "p95": 4.23,
+        "p99": 4.23,
+        "max": 4.23,
+        "sum": 4.23
+      },
+      "elapsed": {
+        "n": 1,
+        "min": 523,
+        "mean": 523,
+        "p50": 523,
+        "p75": 523,
+        "p95": 523,
+        "max": 523,
+        "sum": 523
+      },
+      "ttfb": {
+        "n": 1,
+        "min": 516,
+        "mean": 516,
+        "p50": 516,
+        "p75": 516,
+        "p95": 516,
+        "max": 516,
+        "sum": 516
+      }
+    },
+    "single": {
+      "requests": 1,
+      "valid": 1,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 1,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 1,
+        "min": 8,
+        "mean": 8,
+        "p50": 8,
+        "p75": 8,
+        "p95": 8,
+        "max": 8,
+        "sum": 8
+      },
+      "cpuMissingTailRecovered": {
+        "n": 1,
+        "min": 8,
+        "mean": 8,
+        "p50": 8,
+        "p75": 8,
+        "p95": 8,
+        "max": 8,
+        "sum": 8
+      },
+      "cpuTail": null,
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 8.822,
+        "mean": 8.822,
+        "p50": 8.822,
+        "p75": 8.822,
+        "p95": 8.822,
+        "p99": 8.822,
+        "max": 8.822,
+        "sum": 8.822
+      },
+      "elapsed": {
+        "n": 1,
+        "min": 380,
+        "mean": 380,
+        "p50": 380,
+        "p75": 380,
+        "p95": 380,
+        "max": 380,
+        "sum": 380
+      },
+      "ttfb": {
+        "n": 1,
+        "min": 379,
+        "mean": 379,
+        "p50": 379,
+        "p75": 379,
+        "p95": 379,
+        "max": 379,
+        "sum": 379
+      }
+    },
+    "single2": {
+      "requests": 1,
+      "valid": 1,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 1,
+        "min": 3,
+        "mean": 3,
+        "p50": 3,
+        "p75": 3,
+        "p95": 3,
+        "max": 3,
+        "sum": 3
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 1,
+        "min": 3,
+        "mean": 3,
+        "p50": 3,
+        "p75": 3,
+        "p95": 3,
+        "max": 3,
+        "sum": 3
+      },
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 3.783,
+        "mean": 3.783,
+        "p50": 3.783,
+        "p75": 3.783,
+        "p95": 3.783,
+        "p99": 3.783,
+        "max": 3.783,
+        "sum": 3.783
+      },
+      "elapsed": {
+        "n": 1,
+        "min": 348,
+        "mean": 348,
+        "p50": 348,
+        "p75": 348,
+        "p95": 348,
+        "max": 348,
+        "sum": 348
+      },
+      "ttfb": {
+        "n": 1,
+        "min": 346,
+        "mean": 346,
+        "p50": 346,
+        "p75": 346,
+        "p95": 346,
+        "max": 346,
+        "sum": 346
+      }
+    },
+    "shell": {
+      "requests": 1,
+      "valid": 1,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 1,
+        "min": 0,
+        "mean": 0,
+        "p50": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0,
+        "sum": 0
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 1,
+        "min": 0,
+        "mean": 0,
+        "p50": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0,
+        "sum": 0
+      },
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 0.576,
+        "mean": 0.576,
+        "p50": 0.576,
+        "p75": 0.576,
+        "p95": 0.576,
+        "p99": 0.576,
+        "max": 0.576,
+        "sum": 0.576
+      },
+      "elapsed": {
+        "n": 1,
+        "min": 382,
+        "mean": 382,
+        "p50": 382,
+        "p75": 382,
+        "p95": 382,
+        "max": 382,
+        "sum": 382
+      },
+      "ttfb": {
+        "n": 1,
+        "min": 375,
+        "mean": 375,
+        "p50": 375,
+        "p75": 375,
+        "p95": 375,
+        "max": 375,
+        "sum": 375
+      }
+    },
+    "control": {
+      "requests": 1,
+      "valid": 1,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 1,
+        "min": 0,
+        "mean": 0,
+        "p50": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0,
+        "sum": 0
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 1,
+        "min": 0,
+        "mean": 0,
+        "p50": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0,
+        "sum": 0
+      },
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 0.548,
+        "mean": 0.548,
+        "p50": 0.548,
+        "p75": 0.548,
+        "p95": 0.548,
+        "p99": 0.548,
+        "max": 0.548,
+        "sum": 0.548
+      },
+      "elapsed": {
+        "n": 1,
+        "min": 115,
+        "mean": 115,
+        "p50": 115,
+        "p75": 115,
+        "p95": 115,
+        "max": 115,
+        "sum": 115
+      },
+      "ttfb": {
+        "n": 1,
+        "min": 115,
+        "mean": 115,
+        "p50": 115,
+        "p75": 115,
+        "p95": 115,
+        "max": 115,
+        "sum": 115
+      }
+    },
+    "group3": {
+      "requests": 3,
+      "valid": 3,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 3,
+        "min": 1,
+        "mean": 1.667,
+        "p50": 1,
+        "p75": 3,
+        "p95": 3,
+        "max": 3,
+        "sum": 5
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 3,
+        "min": 1,
+        "mean": 1.667,
+        "p50": 1,
+        "p75": 3,
+        "p95": 3,
+        "max": 3,
+        "sum": 5
+      },
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 1.876,
+        "mean": 2.434,
+        "p50": 1.987,
+        "p75": 3.439,
+        "p95": 3.439,
+        "p99": 3.439,
+        "max": 3.439,
+        "sum": 7.302
+      },
+      "elapsed": {
+        "n": 3,
+        "min": 304,
+        "mean": 330.667,
+        "p50": 319,
+        "p75": 369,
+        "p95": 369,
+        "max": 369,
+        "sum": 992
+      },
+      "ttfb": {
+        "n": 3,
+        "min": 303,
+        "mean": 329.333,
+        "p50": 318,
+        "p75": 367,
+        "p95": 367,
+        "max": 367,
+        "sum": 988
+      }
+    },
+    "group5": {
+      "requests": 5,
+      "valid": 5,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 5,
+        "min": 1,
+        "mean": 1.4,
+        "p50": 1,
+        "p75": 2,
+        "p95": 2,
+        "max": 2,
+        "sum": 7
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 5,
+        "min": 1,
+        "mean": 1.4,
+        "p50": 1,
+        "p75": 2,
+        "p95": 2,
+        "max": 2,
+        "sum": 7
+      },
+      "cpuCF": {
+        "sampleInterval": 1,
+        "min": 1.038,
+        "mean": 1.87,
+        "p50": 1.865,
+        "p75": 2.471,
+        "p95": 2.753,
+        "p99": 2.753,
+        "max": 2.753,
+        "sum": 9.349
+      },
+      "elapsed": {
+        "n": 5,
+        "min": 343,
+        "mean": 371.8,
+        "p50": 376,
+        "p75": 389,
+        "p95": 392,
+        "max": 392,
+        "sum": 1859
+      },
+      "ttfb": {
+        "n": 5,
+        "min": 343,
+        "mean": 370.2,
+        "p50": 376,
+        "p75": 386,
+        "p95": 388,
+        "max": 388,
+        "sum": 1851
+      }
+    },
+    "group10": {
+      "requests": 10,
+      "valid": 10,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 0,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 10,
+        "min": 0,
+        "mean": 0.9,
+        "p50": 1,
+        "p75": 1,
+        "p95": 1,
+        "max": 1,
+        "sum": 9
+      },
+      "cpuMissingTailRecovered": null,
+      "cpuTail": {
+        "n": 10,
+        "min": 0,
+        "mean": 0.9,
+        "p50": 1,
+        "p75": 1,
+        "p95": 1,
+        "max": 1,
+        "sum": 9
+      },
+      "cpuCF": {
+        "sampleInterval": 1.25,
+        "min": 1.221,
+        "mean": 1.471,
+        "p50": 1.292,
+        "p75": 1.594,
+        "p95": 1.922,
+        "p99": 1.922,
+        "max": 1.922,
+        "sum": 14.711
+      },
+      "elapsed": {
+        "n": 10,
+        "min": 320,
+        "mean": 363.3,
+        "p50": 360,
+        "p75": 391,
+        "p95": 402,
+        "max": 402,
+        "sum": 3633
+      },
+      "ttfb": {
+        "n": 10,
+        "min": 319,
+        "mean": 362.8,
+        "p50": 360,
+        "p75": 391,
+        "p95": 401,
+        "max": 401,
+        "sum": 3628
+      }
+    },
+    "group25": {
+      "requests": 25,
+      "valid": 25,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 14,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 25,
+        "min": 0,
+        "mean": 0.92,
+        "p50": 1,
+        "p75": 1,
+        "p95": 2,
+        "max": 2,
+        "sum": 23
+      },
+      "cpuMissingTailRecovered": {
+        "n": 14,
+        "min": 0,
+        "mean": 0.929,
+        "p50": 1,
+        "p75": 1,
+        "p95": 2,
+        "max": 2,
+        "sum": 13
+      },
+      "cpuTail": {
+        "n": 11,
+        "min": 0,
+        "mean": 0.909,
+        "p50": 1,
+        "p75": 1,
+        "p95": 2,
+        "max": 2,
+        "sum": 10
+      },
+      "cpuCF": {
+        "sampleInterval": 1.7857142857142858,
+        "min": 0.69,
+        "mean": 1.376,
+        "p50": 1.283,
+        "p75": 1.818,
+        "p95": 2.282,
+        "p99": 2.282,
+        "max": 2.282,
+        "sum": 34.394
+      },
+      "elapsed": {
+        "n": 25,
+        "min": 424,
+        "mean": 463.32,
+        "p50": 452,
+        "p75": 485,
+        "p95": 523,
+        "max": 527,
+        "sum": 11583
+      },
+      "ttfb": {
+        "n": 25,
+        "min": 413,
+        "mean": 458.8,
+        "p50": 450,
+        "p75": 485,
+        "p95": 521,
+        "max": 524,
+        "sum": 11470
+      }
+    },
+    "api": {
+      "requests": 46,
+      "valid": 46,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 16,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 46,
+        "min": 0,
+        "mean": 1.283,
+        "p50": 1,
+        "p75": 1,
+        "p95": 3,
+        "max": 8,
+        "sum": 59
+      },
+      "cpuMissingTailRecovered": {
+        "n": 16,
+        "min": 0,
+        "mean": 1.563,
+        "p50": 1,
+        "p75": 2,
+        "p95": 8,
+        "max": 8,
+        "sum": 25
+      },
+      "cpuTail": {
+        "n": 30,
+        "min": 0,
+        "mean": 1.133,
+        "p50": 1,
+        "p75": 1,
+        "p95": 3,
+        "max": 3,
+        "sum": 34
+      },
+      "cpuCF": {
+        "sampleInterval": null,
+        "min": 0.69,
+        "mean": 1.795,
+        "p50": 1.507,
+        "p75": 1.922,
+        "p95": 3.783,
+        "p99": 8.822,
+        "max": 8.822,
+        "sum": 82.591
+      },
+      "elapsed": {
+        "n": 46,
+        "min": 304,
+        "mean": 419.957,
+        "p50": 429,
+        "p75": 461,
+        "p95": 523,
+        "max": 527,
+        "sum": 19318
+      },
+      "ttfb": {
+        "n": 46,
+        "min": 303,
+        "mean": 416.913,
+        "p50": 421,
+        "p75": 461,
+        "p95": 516,
+        "max": 524,
+        "sum": 19178
+      }
+    },
+    "total": {
+      "requests": 48,
+      "valid": 48,
+      "errorsCF": 0,
+      "errorsTail": 0,
+      "missing": 16,
+      "errorsLog": 0,
+      "cpuLog": {
+        "n": 48,
+        "min": 0,
+        "mean": 1.229,
+        "p50": 1,
+        "p75": 1,
+        "p95": 3,
+        "max": 8,
+        "sum": 59
+      },
+      "cpuMissingTailRecovered": {
+        "n": 16,
+        "min": 0,
+        "mean": 1.563,
+        "p50": 1,
+        "p75": 2,
+        "p95": 8,
+        "max": 8,
+        "sum": 25
+      },
+      "cpuTail": {
+        "n": 32,
+        "min": 0,
+        "mean": 1.063,
+        "p50": 1,
+        "p75": 1,
+        "p95": 3,
+        "max": 3,
+        "sum": 34
+      },
+      "cpuCF": {
+        "sampleInterval": 1.3714285714285714,
+        "min": 0.548,
+        "mean": 1.744,
+        "p50": 1.292,
+        "p75": 1.901,
+        "p95": 3.783,
+        "p99": 8.822,
+        "max": 8.822,
+        "sum": 83.715
+      },
+      "elapsed": {
+        "n": 48,
+        "min": 115,
+        "mean": 412.813,
+        "p50": 427,
+        "p75": 454,
+        "p95": 523,
+        "max": 527,
+        "sum": 19815
+      },
+      "ttfb": {
+        "n": 48,
+        "min": 115,
+        "mean": 409.75,
+        "p50": 418,
+        "p75": 453,
+        "p95": 516,
+        "max": 524,
+        "sum": 19668
+      }
+    }
+  },
+  "browser": {
+    "ssr1366": {
+      "ready": {
+        "n": 3,
+        "min": 1225,
+        "mean": 1385.333,
+        "p50": 1277,
+        "p75": 1654,
+        "p95": 1654,
+        "max": 1654,
+        "sum": 4156
+      },
+      "action": {
+        "n": 3,
+        "min": 69,
+        "mean": 70,
+        "p50": 70,
+        "p75": 71,
+        "p95": 71,
+        "max": 71,
+        "sum": 210
+      },
+      "bytes": {
+        "n": 3,
+        "min": 3388220,
+        "mean": 3388222.667,
+        "p50": 3388220,
+        "p75": 3388228,
+        "p95": 3388228,
+        "max": 3388228,
+        "sum": 10164668
+      },
+      "requests": {
+        "n": 3,
+        "min": 158,
+        "mean": 158,
+        "p50": 158,
+        "p75": 158,
+        "p95": 158,
+        "max": 158,
+        "sum": 474
+      }
+    },
+    "api1366": {
+      "ready": {
+        "n": 3,
+        "min": 186,
+        "mean": 189.333,
+        "p50": 189,
+        "p75": 193,
+        "p95": 193,
+        "max": 193,
+        "sum": 568
+      },
+      "action": {
+        "n": 3,
+        "min": 41,
+        "mean": 49.333,
+        "p50": 44,
+        "p75": 63,
+        "p95": 63,
+        "max": 63,
+        "sum": 148
+      },
+      "bytes": {
+        "n": 3,
+        "min": 9333,
+        "mean": 9333,
+        "p50": 9333,
+        "p75": 9333,
+        "p95": 9333,
+        "max": 9333,
+        "sum": 27999
+      },
+      "requests": {
+        "n": 3,
+        "min": 2,
+        "mean": 2,
+        "p50": 2,
+        "p75": 2,
+        "p95": 2,
+        "max": 2,
+        "sum": 6
+      }
+    },
+    "ssr390": {
+      "ready": {
+        "n": 3,
+        "min": 3629,
+        "mean": 3947.667,
+        "p50": 3789,
+        "p75": 4425,
+        "p95": 4425,
+        "max": 4425,
+        "sum": 11843
+      },
+      "action": {
+        "n": 3,
+        "min": 91,
+        "mean": 100.667,
+        "p50": 98,
+        "p75": 113,
+        "p95": 113,
+        "max": 113,
+        "sum": 302
+      },
+      "bytes": {
+        "n": 3,
+        "min": 3014194,
+        "mean": 3014213.333,
+        "p50": 3014223,
+        "p75": 3014223,
+        "p95": 3014223,
+        "max": 3014223,
+        "sum": 9042640
+      },
+      "requests": {
+        "n": 3,
+        "min": 158,
+        "mean": 158,
+        "p50": 158,
+        "p75": 158,
+        "p95": 158,
+        "max": 158,
+        "sum": 474
+      }
+    },
+    "api390": {
+      "ready": {
+        "n": 3,
+        "min": 295,
+        "mean": 351.333,
+        "p50": 316,
+        "p75": 443,
+        "p95": 443,
+        "max": 443,
+        "sum": 1054
+      },
+      "action": {
+        "n": 3,
+        "min": 47,
+        "mean": 57,
+        "p50": 54,
+        "p75": 70,
+        "p95": 70,
+        "max": 70,
+        "sum": 171
+      },
+      "bytes": {
+        "n": 3,
+        "min": 9333,
+        "mean": 9333,
+        "p50": 9333,
+        "p75": 9333,
+        "p95": 9333,
+        "max": 9333,
+        "sum": 27999
+      },
+      "requests": {
+        "n": 3,
+        "min": 2,
+        "mean": 2,
+        "p50": 2,
+        "p75": 2,
+        "p95": 2,
+        "max": 2,
+        "sum": 6
+      }
+    }
+  },
+  "separateCallsNotJourney": 4.359
+}
