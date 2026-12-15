@@ -33,7 +33,7 @@ export async function teacher(r: Request, env: Bindings): Promise<Response> {
     const state = Object.fromEntries(prefs.map(p=>[p.key,p.value]))
     return Response.json({
       role:'teacher',user, name:profiles[0]?.full_name ?? '',
-      checklist:!isChecklistDismissed(state,'teacher'),
+      tips:areToursEnabled(state),checklist:!isChecklistDismissed(state,'teacher'),
       tour:areToursEnabled(state) && !isTourCompleted(state,'teacher-dashboard'),
       courses:courses.map(c=>({id:c.course_id,title:c.title,status:c.status,lessons:c.lessons[0].count,enrolled:c.enrolled[0].count})),
       activity:activity.map(a=>({course:a.course_id,at:a.enrollment_date,student:people.find(p=>p.id===a.user_id)?.full_name ?? ''})),

@@ -4,7 +4,7 @@ import {isChecklistDismissed, isTourCompleted, areToursEnabled} from '../../ui-s
 import {withSlug} from '../../slug'
 
 type Grant=EntitlementRow & {course_id:number}
-type Course={course_id:number,title:string,lessons:{lesson_completions:{user_id:string}[]}[]}
+type Course={course_id:number,title:string,description:string|null,lessons:{lesson_completions:{user_id:string}[]}[]}
 type Exam={title:string,exam_date:string,course:{course_id:number}}
 
 async function student(r: Request, env: Bindings) {
@@ -27,7 +27,7 @@ async function student(r: Request, env: Bindings) {
     const [allowed,prefs,enrolled,completed,due,recent,plans,upcoming]=await Promise.all([
       available,
       rows<{key:string,value:unknown}>('user_ui_state?select=key,value&'+me+'&key=in.(tours_enabled,tour:student-dashboard,checklist:student)'),
-      available.then(ids=>ids.size?rows<{course:Course}>('enrollments?select=course:courses!inner(course_id,title,lessons(lesson_completions(user_id)))&'+own+
+      available.then(ids=>ids.size?rows<{course:Course}>('enrollments?select=course:courses!inner(course_id,title,description,lessons(lesson_completions(user_id)))&'+own+
         '&status=eq.active&course.status=eq.published&course.deleted_at=is.null&course.'+scope+'&course_id=in.('+[...ids].join(',')+')&course.lessons.lesson_completions.'+me):[]),
       count('lesson_completions?select=lesson_id,lessons!inner(tenant_id)&'+me+'&lessons.'+scope),
       count('review_cards?select=id&'+own+'&suspended=eq.false&due_at=lte.'+now),
@@ -41,13 +41,13 @@ async function student(r: Request, env: Bindings) {
       if(!allowed.has(c.course_id))throw Error('scope')
       const lessons=c.lessons.length
       const done=c.lessons.filter(l=>l.lesson_completions.some(row=>row.user_id===user.id)).length
-      return {slug:withSlug(c.course_id,c.title),title:c.title,lessons,done,progress:lessons?Math.round(done*100/lessons):0}
+      return {slug:withSlug(c.course_id,c.title),title:c.title,description:c.description?.slice(0,96),lessons,done,progress:lessons?Math.round(done*100/lessons):0}
     }).sort((a,b)=>b.progress-a.progress)
     const display=user.name
     return Response.json({role:'student',user,name:typeof display==='string'?display.slice(0,120):'',courses,completed,due,recent,
       plan:plans.length?(plans[0].plan?.plan_name||'HTS'):null,
       upcoming:upcoming.filter(e=>allowed.has(e.course.course_id)).map(e=>({title:e.title,at:e.exam_date})),
-      checklist:!isChecklistDismissed(state,'student'),tour:areToursEnabled(state)&&!isTourCompleted(state,'student-dashboard')
+      tips:areToursEnabled(state),checklist:!isChecklistDismissed(state,'student'),tour:areToursEnabled(state)&&!isTourCompleted(state,'student-dashboard')
     },{headers:safe})
   }catch{return fail(503)}
 }
