@@ -45,7 +45,7 @@ function sessionToken(r: Request, db: string): string {
   } catch { return '' }
 }
 
-type Role = 'teacher' | 'student'
+type Role = 'teacher' | 'student' | 'admin'
 export async function authorize(r: Request, env: Bindings, role: Role, read: Read = (url, init) => fetch(url, init)) {
   const u = new URL(r.url)
   if (u.origin !== env.ORIGIN || u.pathname !== '/api/hts/'+role+'-summary' || u.search ||

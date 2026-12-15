@@ -31,7 +31,7 @@ async function account(role='teacher',n=1){
 import {createServer} from 'node:http'
 const {chromium}=require('playwright')
 const role=process.argv[2]
-assert(['teacher','student'].includes(role))
+assert(['teacher','student','admin'].includes(role))
 const reads=[]
 const outboundService=async request=>{
  const u=new URL(request.url)
@@ -87,7 +87,7 @@ async function get(person,status=200){
 }
 try{
  server.listen(3521,'127.0.0.1');await once(server,'listening')
- const a=await newUser(role,1),b=await newUser(role,2)
+ const a=await newUser(role,1),b=await newUser(role==='admin'?'student':role,2)
  if(role==='teacher'){
   const [one,two]=await Promise.all([get(a),get(b)])
   const count=async table=>{const result=await admin.from(table).select('*',{count:'exact',head:true}).eq('course_id',1001).eq('tenant_id',tenant);check(result);return result.count}
@@ -114,6 +114,16 @@ try{
   expect('display name from auth, never used for roles',one.name==='QA CPU 1'&&two.name==='QA CPU 2')
   expect('no leaked grades',!one.recent.length&&!two.recent.length)
  }
+ if(role==='admin'){
+  const module=require('esbuild').buildSync({entryPoints:['lib/hts/quick-dashboard.ts'],bundle:true,write:false,format:'esm'}).outputFiles[0].text
+  const {loadQuickDashboardCounts}=await import('data:text/javascript;base64,'+Buffer.from(module).toString('base64'))
+  const original=await loadQuickDashboardCounts(admin,tenant)
+  const result=await get(a)
+  for(const field of Object.keys(original))expect('same '+field,Number.isInteger(original[field])&&result[field]===original[field])
+  expect('student denied',await get(b,403)==='')
+  const forged=await entry.fetch(origin+route,{headers:{cookie:b.cookie,'x-hts-active-member-role':'admin'}})
+  expect('untrusted role ignored',forged.status===403)
+ }
  for(const width of [1366,390]){
   const ctx=await browser.newContext({viewport:{width,height:width===390?844:840}})
   await ctx.addCookies([...a.jar].map(([name,value])=>({name,value,url:origin})))
@@ -135,7 +145,7 @@ try{
   const view=await page.evaluate(()=>({fits:document.documentElement.scrollWidth<=innerWidth,
    course:document.querySelector('#courses').innerText.includes('Introduction to Testing'),
    links:[...document.links].map(a=>a.pathname),api:performance.getEntriesByType('resource').filter(r=>r.name.includes('/api/')).map(r=>Math.round(r.duration))}))
-  expect('render '+width,!errors.length&&view.fits&&view.course&&view.api.length===1&&view.links.some(h=>h.includes('/courses/1001')))
+  expect('render '+width,!errors.length&&view.fits&&view.api.length===1&&(role==='admin'?view.links.includes('/es/dashboard/admin/payment-requests'):view.course&&view.links.some(h=>h.includes('/courses/1001'))))
   const startClick=performance.now()
   await page.locator('#menu').click()
   await page.waitForFunction(()=>document.querySelector('#menu').getAttribute('aria-expanded')===(innerWidth>850?'false':'true'))
