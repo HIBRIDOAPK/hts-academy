@@ -291,7 +291,10 @@ export default async function LessonPage({ params }: PageProps) {
     percent: sidebarLessons.length > 0 ? Math.round((completedCount / sidebarLessons.length) * 100) : 0,
   })
 
-  const [lessonMdx] = await Promise.all([serializeLessonMdx(lesson.content), viewTracked])
+  // HTS lessons are Markdown data, never executable JavaScript. Keep the general
+  // LMS serializer for installations which use custom MDX components.
+  const privateLesson = isHtsPrivatePreview()
+  const [lessonMdx] = await Promise.all([privateLesson ? null : serializeLessonMdx(lesson.content), viewTracked])
 
   const currentIndex = allLessons?.findIndex((l) => l.id === lesson.id) ?? -1
   const prevLesson = currentIndex > 0 ? allLessons?.[currentIndex - 1] : null
@@ -417,7 +420,8 @@ export default async function LessonPage({ params }: PageProps) {
               />
             )}
             <LessonContent
-              deferMdx={isHtsPrivatePreview()}
+              deferMdx={privateLesson}
+              markdown={privateLesson ? lesson.content : null}
               mdx={lessonMdx}
               videoUrl={lesson.video_url}
               embedCode={lesson.embed_code}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { MdxBoundary } from '@/components/lesson/mdx-boundary'
 import { MDXClient, type SerializeResult } from 'next-mdx-remote-client'
 import { lessonMdxComponents } from '@/components/lesson/mdx-components'
@@ -20,7 +20,10 @@ import { useAnalytics } from '@/lib/analytics/client'
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import type { VideoProgressMilestone } from '@/components/lesson/checkpoint-video-player'
 
+const PrivateMarkdown = lazy(() => import('@/components/lesson/private-markdown'))
+
 interface LessonContentProps {
+  markdown?: string | null
   deferMdx?: boolean
   mdx: SerializeResult | null
   videoUrl: string | null
@@ -45,6 +48,7 @@ interface LessonContentProps {
 }
 
 export function LessonContent({
+  markdown,
   deferMdx = false,
   mdx,
   videoUrl,
@@ -159,16 +163,23 @@ export function LessonContent({
       )}
 
       {/* MDX content */}
-      {mdx && (
+      {(mdx || markdown) && (
         <article className="prose prose-neutral dark:prose-invert max-w-none! break-words prose-headings:font-bold prose-headings:tracking-tight prose-h1:text-xl sm:prose-h1:text-2xl prose-h2:text-lg sm:prose-h2:text-xl prose-h3:text-base sm:prose-h3:text-lg prose-p:leading-[1.8] prose-p:text-foreground/80 prose-li:text-foreground/80 prose-pre:bg-[#1e1e2e] prose-pre:border prose-pre:border-white/5 prose-pre:rounded-xl prose-pre:shadow-md prose-pre:overflow-x-auto prose-pre:text-[13px] sm:prose-pre:text-sm prose-code:before:content-none prose-code:after:content-none prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-[13px] sm:prose-code:text-sm prose-code:font-medium prose-img:rounded-xl prose-img:shadow-lg prose-img:max-w-full prose-blockquote:border-primary/30 prose-blockquote:bg-primary/5 prose-blockquote:rounded-r-lg prose-blockquote:py-1 prose-a:text-brand-text prose-a:no-underline hover:prose-a:underline prose-hr:border-border">
-          {hasError && 'error' in mdx && (
+          {markdown && (
+            <MdxBoundary defer={deferMdx}>
+              <Suspense fallback={<div aria-busy="true" />}>
+                <PrivateMarkdown source={markdown} />
+              </Suspense>
+            </MdxBoundary>
+          )}
+          {hasError && mdx && 'error' in mdx && (
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-destructive">
               <p className="font-semibold text-sm">{t('contentError')}</p>
               <p className="text-xs mt-1 opacity-80">{mdx.error.message}</p>
             </div>
           )}
 
-          {hasCompiledSource && 'compiledSource' in mdx && (
+          {!deferMdx && hasCompiledSource && mdx && 'compiledSource' in mdx && (
             <MdxBoundary defer={deferMdx}>
               <MDXClient
                 compiledSource={mdx.compiledSource}
@@ -180,7 +191,7 @@ export function LessonContent({
         </article>
       )}
 
-      {!mdx && !videoEmbedUrl && !embedCode && !useCheckpointPlayer && (
+      {!mdx && !markdown && !videoEmbedUrl && !embedCode && !useCheckpointPlayer && (
         <div className="rounded-xl border border-dashed bg-muted/20 p-12 text-center">
           <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center mx-auto mb-3">
             <IconPlayerPlay className="h-5 w-5 text-muted-foreground/40" />
