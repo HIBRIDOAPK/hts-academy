@@ -1,0 +1,181 @@
+{
+  "scope": "Ensayo privado. Sin conexión a la base operativa.",
+  "build": "b9f04457ba9c23842c3b0716bc3e1d7a368b4ee8",
+  "automation": {
+    "name": "HTS piloto aislado",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/HIBRIDOAPK/hts-academy/actions/runs/49489786603"
+  },
+  "remote": {
+    "worker": "hts-academy-cpu-qa",
+    "stable": {
+      "version_id": "aa849240-6d89-48a1-80d0-2ada8fa2596d",
+      "percentage": 100
+    },
+    "remoteAcademy": false,
+    "version": "7353310e-1bef-47ba-b838-d3646acfb9e7",
+    "cpuMs": null,
+    "authenticatedOwnerVerified": false,
+    "freshSession": [
+      {
+        "path": "/",
+        "status": 302,
+        "access": true
+      },
+      {
+        "path": "/es/catalogo",
+        "status": 302,
+        "access": true
+      },
+      {
+        "path": "/_hts-qa/catalog.js",
+        "status": 302,
+        "access": true
+      },
+      {
+        "path": "/_hts-qa/sim-001.webp",
+        "status": 302,
+        "access": true
+      },
+      {
+        "path": "/es/auth/login",
+        "status": 302,
+        "access": true
+      },
+      {
+        "path": "/api/hts/admin-summary",
+        "status": 302,
+        "access": true
+      }
+    ],
+    "accessRestricted": true,
+    "addedCostPEN": 0
+  },
+  "local": {
+    "accountRecovery": {
+      "scope": "Supabase local, sin emitir correos",
+      "passed": [
+        "Invitación de un solo uso y contraseña inicial",
+        "Dos sesiones independientes y renovación explícita",
+        "Recuperación de un solo uso y contraseña anterior rechazada",
+        "Nueva contraseña y revocación global efectiva"
+      ],
+      "cleaned": true
+    },
+    "studentJourneyMs": {
+      "loginForm": 286,
+      "passwordToDashboard": 654,
+      "reload": 409,
+      "courses": 268,
+      "detail": 419,
+      "lessonFull": 2852,
+      "lessonReload": 1981,
+      "completeToNextBody": 657,
+      "return": 217,
+      "logout": 679
+    },
+    "deactivation": {
+      "local": true,
+      "completed": true,
+      "cleaned": true,
+      "statusAfterDeactivation": "deactivated",
+      "sessionBlocked": true,
+      "globalProfileUnchanged": true,
+      "otherMembershipUnchanged": true,
+      "dashboardBlocked": true,
+      "invitationBlocked": true,
+      "accessRestored": true,
+      "invalidTransitionsBlocked": true
+    },
+    "staticCatalog": {
+      "scope": "Chromium local con archivos estáticos de QA. Sin servidor ni integración académica.",
+      "links": 6533,
+      "runs": [
+        {
+          "width": 1366,
+          "cards": 327,
+          "filters": 6,
+          "quote": 3,
+          "academy": "sin conexión",
+          "errors": []
+        },
+        {
+          "width": 390,
+          "cards": 327,
+          "filters": 6,
+          "quote": 3,
+          "academy": "sin conexión",
+          "errors": []
+        }
+      ],
+      "earlyNavigation": true
+    },
+    "apiBatches": [
+      {
+        "size": 1,
+        "valid": 1,
+        "reads": 1,
+        "p75": 105,
+        "p95": 105,
+        "max": 105
+      },
+      {
+        "size": 5,
+        "valid": 5,
+        "reads": 5,
+        "p75": 138,
+        "p95": 257,
+        "max": 257
+      },
+      {
+        "size": 10,
+        "valid": 10,
+        "reads": 10,
+        "p75": 145,
+        "p95": 293,
+        "max": 293
+      },
+      {
+        "size": 25,
+        "valid": 25,
+        "reads": 25,
+        "p75": 345,
+        "p95": 403,
+        "max": 406
+      }
+    ],
+    "pilot": {
+      "scope": "Local, Supabase Auth, PostgREST, Storage y controladores Next en proceso. Sin navegador ni correo.",
+      "passed": [
+        "Una institución, un administrador, un docente y cinco alumnos activados con contraseña",
+        "Rol institucional persistente, sin cambios globales y sin permisos para alumno, docente o cambio propio",
+        "Administrador asigna curso y docente asignado prepara lección, examen y plantilla de prueba",
+        "Material privado y examen inaccesibles sin matrícula",
+        "Cinco matrículas de ensayo por servicio, paneles y texto completo de la lección bajo RLS",
+        "Descarga privada con contenido íntegro por alumno, docente asignado y administrador",
+        "Avance sin duplicados, consultas administrativas y docentes, sin emisión antes del examen",
+        "Dos preguntas, duración configurada y claves ocultas antes de calificar",
+        "Respuestas persistentes, reintento sin reemplazo, cuatro notas de servidor y lecturas por rol",
+        "Solo se emiten dos certificados de ensayo con el 100 % de las lecciones y nota mínima de 70",
+        "Reingreso con contraseña, avance, nota y certificado persistentes",
+        "PDF de una página, QR decodificado desde la página renderizada y verificación válida por código",
+        "Revocación solo administrativa, verificación revocada y descarga posterior 410",
+        "Reposición por administrador, una emisión en tres solicitudes simultáneas y QR anterior revocado",
+        "Siete sesiones cerradas",
+        "No se permite una nueva emisión automática tras la revocación"
+      ],
+      "marks": [
+        100,
+        70,
+        30,
+        100
+      ],
+      "pdfBytes": 13789,
+      "reissuedAfterRevocation": false,
+      "completed": true,
+      "cleaned": true
+    }
+  },
+  "blocker": "El proveedor denegó la creación de la réplica por el límite de dos proyectos activos gratuitos."
+}
