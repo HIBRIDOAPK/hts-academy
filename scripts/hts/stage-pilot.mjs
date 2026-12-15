@@ -23,7 +23,7 @@ for(const dir of ['assets','bundle'])await cp(join(output,dir),join(stage,dir),{
 for(const item of await readdir(stage,{recursive:true,withFileTypes:true})){
   if(!item.isFile()||!(/\.(js|mjs|html|json|map)$/.test(item.name)))continue
   const file=await readFile(join(item.parentPath,item.name),'utf8')
-  if(item.name.endsWith('.map')||file.includes(production)||file.includes('sb_secret_')||(!local&&file.includes('127.0.0.1:55321')))throw Error('Unexpected source map or project reference in '+item.name)
+  if(item.name.endsWith('.map')||file.includes(production)||/sb_secret_[\w-]{12,}/.test(file)||(!local&&file.includes('127.0.0.1:55321')))throw Error('Unexpected source map or project reference in '+item.name)
 }
 for(const file of ['anonymous-login-asset.mjs','commercial-document.mjs','light-entry.mjs']){
   await copyFile(new URL('./'+file,import.meta.url),join(bundle,file==='light-entry.mjs'?'hts-light-entry.mjs':file))

@@ -1,0 +1,47 @@
+name: HTS piloto aislado
+on:
+  push:
+    branches: [integration/hts-light-b882b044]
+    paths:
+      - '.github/workflows/hts-isolated-pilot.yml'
+      - 'lib/hts/**'
+      - 'lib/lessons/resource-download.ts'
+      - 'app/**'
+      - 'components/**'
+      - 'scripts/hts/**'
+      - 'tests/unit/hts-*.test.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hts-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      NEXT_PUBLIC_ANALYTICS_DISABLED: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mcp-server
+      - name: Regresión de HTS
+        run: npm run test:unit -- tests/unit/hts-*.test.ts tests/unit/lesson-resource-url-route.test.ts --maxWorkers=2
+      - name: TypeScript global
+        if: success() || failure()
+        run: npm run typecheck
+      - name: Comprobar entradas de ensayo
+        if: success() || failure()
+        run: |
+          node --check scripts/hts/light-entry.mjs
+          node --check scripts/hts/stage-pilot.mjs
+          node --check scripts/hts/light-tests/integrated.mjs
