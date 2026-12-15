@@ -417,6 +417,7 @@ export default async function LessonPage({ params }: PageProps) {
               />
             )}
             <LessonContent
+              deferMdx={isHtsPrivatePreview()}
               mdx={lessonMdx}
               videoUrl={lesson.video_url}
               embedCode={lesson.embed_code}
@@ -476,7 +477,7 @@ export default async function LessonPage({ params }: PageProps) {
               </AnimatedSection>
             )}
 
-            <LessonDiscussion tenantId={tenantId} userId={userId} courseId={numericCourseId} lessonId={lesson.id} />
+            {!isHtsPrivatePreview() && <LessonDiscussion tenantId={tenantId} userId={userId} courseId={numericCourseId} lessonId={lesson.id} />}
 
             {/* Comments Section */}
             <section className="border-t pt-10">

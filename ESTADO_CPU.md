@@ -24,3 +24,8 @@ Pendientes revisar las diferencias de las capturas, validar integración con el 
 ## Integración de ensayo · Etapa A, revisión 3
 
 Sobre 7c9ba432. Adaptador opcional scripts/hts/light-entry.mjs y preparación de entorno QA deshabilitada de origen. Comparación con el manejador anterior en local, 12 transiciones. En la prueba inicial falló la apertura de curso del estudiante porque el adaptador de pruebas bloqueaba has_course_access. Se autorizó únicamente esa lectura de curso y la comprobación corregida llegó al curso en 2147 ms. La lista docente tardó 2127 ms y la de estudiantes 1344 ms. Los recorridos heredados superan ampliamente los objetivos. La lección produjo EvalError en el SSR de MDX del paquete anterior. Siguiente paso guardar la corrección puntual probada y ejecutar controles de consolidación.
+
+
+## Corrección de compatibilidad MDX
+
+Base d47c1562. Solo para la vista estudiantil de HTS privado se difiere el renderizador existente de MDX hasta la hidratación. Se conserva el renderizado de las otras instituciones y el compilador original. La discusión comunitaria deshabilitada deja de consultarse en esta vista. Prueba aislada de React y Chromium superada. No se validó aún el cuerpo completo de la lección en una compilación integrada. No considerar el tiempo del encabezado como tiempo de apertura.

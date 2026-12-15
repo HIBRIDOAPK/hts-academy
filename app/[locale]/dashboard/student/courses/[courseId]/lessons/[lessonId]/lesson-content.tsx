@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
+import { MdxBoundary } from '@/components/lesson/mdx-boundary'
 import { MDXClient, type SerializeResult } from 'next-mdx-remote-client'
 import { lessonMdxComponents } from '@/components/lesson/mdx-components'
 import { IconPlayerPlay } from '@tabler/icons-react'
@@ -20,6 +21,7 @@ import { ANALYTICS_EVENTS } from '@/lib/analytics/events'
 import type { VideoProgressMilestone } from '@/components/lesson/checkpoint-video-player'
 
 interface LessonContentProps {
+  deferMdx?: boolean
   mdx: SerializeResult | null
   videoUrl: string | null
   embedCode: string | null
@@ -43,6 +45,7 @@ interface LessonContentProps {
 }
 
 export function LessonContent({
+  deferMdx = false,
   mdx,
   videoUrl,
   embedCode,
@@ -166,11 +169,13 @@ export function LessonContent({
           )}
 
           {hasCompiledSource && 'compiledSource' in mdx && (
-            <MDXClient
-              compiledSource={mdx.compiledSource}
-              scope={mdx.scope}
-              components={lessonMdxComponents}
-            />
+            <MdxBoundary defer={deferMdx}>
+              <MDXClient
+                compiledSource={mdx.compiledSource}
+                scope={mdx.scope}
+                components={lessonMdxComponents}
+              />
+            </MdxBoundary>
           )}
         </article>
       )}
