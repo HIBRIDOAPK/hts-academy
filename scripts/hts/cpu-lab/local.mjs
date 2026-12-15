@@ -31,7 +31,7 @@ async function account(role='teacher',n=1){
 import {createServer} from 'node:http'
 const {chromium}=require('playwright')
 const role=process.argv[2]
-assert(role==='teacher')
+assert(['teacher','student'].includes(role))
 const reads=[]
 const outboundService=async request=>{
  const u=new URL(request.url)
@@ -62,7 +62,8 @@ const startMF=async source=>{
 }
 const source=require('esbuild').buildSync({entryPoints:[join(bundle,role+'.ts')],bundle:true,write:false,minify:true,format:'esm',target:'es2022'}).outputFiles[0].text
 const route='/api/hts/'+role+'-summary'
-const html=fs.readFileSync(join(bundle,'panel.html'))
+import {shell} from './shell.mjs'
+const html=Buffer.from(shell(role))
 const report={role,jsBytes:Buffer.byteLength(source),htmlBytes:html.length,tests:[],journeys:[]}
 const expect=(label,condition)=>{assert(condition,label);report.tests.push(label)}
 const {entry,mf,ticks}=await startMF(source)
@@ -80,7 +81,7 @@ const fixture=[]
 async function newUser(role,n){const user=await account(role,n);fixture.push(user);return user}
 async function get(person,status=200){
  const result=await entry.fetch(origin+route,{headers:{cookie:person.cookie}})
- assert.equal(result.status,status)
+ if(result.status!==status)console.log(reads.map(r=>[r.endpoint,r.status]));assert.equal(result.status,status)
  assert.match(result.headers.get('cache-control'),/no-store/)
  return status===200?result.json():result.text()
 }
@@ -98,6 +99,16 @@ try{
   expect('submissions',attempts.count===one.submissions)
   const recent=check(await admin.from('enrollments').select('enrollment_date').eq('tenant_id',tenant).eq('course_id',1001).order('enrollment_date',{ascending:false}).limit(5))
   expect('recent activity',recent.length===one.activity.length&&recent.every((r,i)=>r.enrollment_date===one.activity[i].at))
+ }
+ if(role==='student'){
+  const enrollment={tenant_id:tenant,course_id:1001,user_id:a.user_id,status:'active'}
+  check(await admin.from('enrollments').insert(enrollment))
+  const grant={...enrollment,source_type:'admin_grant'}
+  check(await admin.from('entitlements').upsert(grant))
+  const [one,two]=await Promise.all([get(a),get(b)])
+  expect('own live course and isolated empty account',one.courses.length===1&&one.courses[0].slug.startsWith('1001-')&&!two.courses.length)
+  expect('progress',one.courses[0].lessons===2&&one.courses[0].progress===0)
+  expect('no leaked grades',!one.recent.length&&!two.recent.length)
  }
  for(const width of [1366,390]){
   const ctx=await browser.newContext({viewport:{width,height:width===390?844:840}})
@@ -134,6 +145,11 @@ try{
   check(await admin.from('course_teacher_assignments').update({status:'inactive'}).eq('teacher_id',a.user_id).eq('course_id',1001).eq('tenant_id',tenant))
   const revoked=await get(a)
   expect('assignment revoked with same cookie',!revoked.courses.length&&!revoked.activity.length&&!revoked.submissions)
+ }
+ if(role==='student'){
+  check(await admin.from('entitlements').update({expires_at:new Date(Date.now()-60000).toISOString()}).eq('user_id',a.user_id).eq('course_id',1001).eq('tenant_id',tenant))
+  const expired=await get(a)
+  expect('expiry with same cookie and enrollment',!expired.courses.length&&!expired.upcoming.length)
  }
  save('registros/'+role+'-module.json',report)
  console.log(JSON.stringify({tests:report.tests.length,journeys:report.journeys.map(({reads,...j})=>({...j,reads:reads.length}))}))
