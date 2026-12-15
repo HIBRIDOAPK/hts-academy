@@ -26,9 +26,8 @@ async function student(r: Request, env: Bindings) {
         if(ids.size>500)throw Error('too many courses')
         return ids
       })
-    const [allowed,profiles,prefs,enrolled,completed,due,recent,plans,upcoming]=await Promise.all([
+    const [allowed,prefs,enrolled,completed,due,recent,plans,upcoming]=await Promise.all([
       available,
-      rows<{full_name:string}>('profiles?select=full_name&id=eq.'+user.id),
       rows<{key:string,value:unknown}>('user_ui_state?select=key,value&'+me+'&key=in.(tours_enabled,tour:student-dashboard,checklist:student)'),
       available.then(ids=>ids.size?rows<{course:Course}>('enrollments?select=course:courses!inner(course_id,title,lessons(lesson_completions(user_id)))&'+own+
         '&status=eq.active&course.status=eq.published&course.deleted_at=is.null&course.'+scope+'&course_id=in.('+[...ids].join(',')+')&course.lessons.lesson_completions.'+me):[]),
@@ -46,7 +45,8 @@ async function student(r: Request, env: Bindings) {
       const done=c.lessons.filter(l=>l.lesson_completions.some(row=>row.user_id===user.id)).length
       return {slug:withSlug(c.course_id,c.title),title:c.title,lessons,done,progress:lessons?Math.round(done*100/lessons):0}
     }).sort((a,b)=>b.progress-a.progress)
-    return Response.json({role:'student',name:profiles[0]?.full_name??'',courses,completed,due,recent,
+    const display=user.user_metadata?.full_name
+    return Response.json({role:'student',name:typeof display==='string'?display.slice(0,120):'',courses,completed,due,recent,
       plan:plans.length?(plans[0].plan?.plan_name||'HTS'):null,
       upcoming:upcoming.filter(e=>allowed.has(e.course.course_id)).map(e=>({title:e.title,at:e.exam_date})),
       checklist:!isChecklistDismissed(state,'student'),tour:areToursEnabled(state)&&!isTourCompleted(state,'student-dashboard')

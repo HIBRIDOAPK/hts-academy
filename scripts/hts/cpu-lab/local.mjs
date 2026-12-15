@@ -108,6 +108,10 @@ try{
   const [one,two]=await Promise.all([get(a),get(b)])
   expect('own live course and isolated empty account',one.courses.length===1&&one.courses[0].slug.startsWith('1001-')&&!two.courses.length)
   expect('progress',one.courses[0].lessons===2&&one.courses[0].progress===0)
+  check(await admin.from('lesson_completions').insert({user_id:a.user_id,lesson_id:1001}))
+  const partial=await get(a)
+  expect('partial completion',partial.courses[0]?.progress===50&&partial.completed===1)
+  expect('display name from auth, never used for roles',one.name==='QA CPU 1'&&two.name==='QA CPU 2')
   expect('no leaked grades',!one.recent.length&&!two.recent.length)
  }
  for(const width of [1366,390]){
@@ -139,6 +143,7 @@ try{
   report.journeys.push({width,ready,action,processMs,apiMs:view.api[0],links:view.links.length,
    browserMs:Object.fromEntries(metrics.filter(m=>['TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration'].includes(m.name)).map(m=>[m.name,Math.round(m.value*10000)/10])),
    reads:reads.map(r=>({endpoint:r.endpoint,status:r.status,from:Math.round(r.start-start),to:Math.round(r.end-start)}))})
+  await page.screenshot({path:join(dest,'registros',role+'-local-'+width+'.png')})
   await ctx.close()
  }
  if(role==='teacher'){

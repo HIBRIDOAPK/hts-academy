@@ -7,7 +7,7 @@ export type Bindings = {
   PUBLIC_KEY: string
   SERVER_KEY: string
 }
-type User = { id: string }
+type User = { id: string; user_metadata?: {full_name?:unknown} }
 type Member = { role: string }
 export type Read = typeof fetch
 export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
