@@ -12,7 +12,7 @@ const pilot = process.argv.includes('--listening') ? null : await (await import(
 const browser = await chromium.launch()
 try {
   if (pilot) assert.equal(pilot.origin, origin)
-  for (const width of [1366, 390]) {
+  for (const width of (process.argv.includes('--mobile') ? [390] : [1366, 390])) {
     const mobile = width < 700
     const ctx = await browser.newContext({viewport:{width,height:844}, isMobile:mobile, hasTouch:mobile, serviceWorkers:'block'})
     // Inspect the share payload without a native share sheet or system clipboard.
@@ -69,6 +69,18 @@ try {
     await page.locator('article img').first().evaluate(img => img.decode())
     await stable()
     run.ms.initialImage = Math.round(performance.now()-begin)
+    // A painted card can precede React by seconds on a mobile connection.
+    // Measure registration of the search listener by CatalogResults. Do not
+    // count the first image as an interactive page or stub any app events.
+    const {result:searchTarget} = await cdp.send('Runtime.evaluate',{expression:"document.getElementById('hts-search')"})
+    const readyDeadline = performance.now()+10000
+    for (;;) {
+      const {listeners}=await cdp.send('DOMDebugger.getEventListeners',{objectId:searchTarget.objectId})
+      if(listeners.some(l=>l.type==='click')) break
+      assert(performance.now()<readyDeadline,'Catalog never hydrated')
+      await page.waitForTimeout(30)
+    }
+    run.ms.interactive = Math.round(performance.now()-begin)
     run.initial = {requests:run.requests, bytes:run.bytes, supabaseRequests:pilot && pilot.reads.length-marker}
     assert.equal(await search.count(), 0)
     assert.match(await status.textContent(), /^327 equipos/)

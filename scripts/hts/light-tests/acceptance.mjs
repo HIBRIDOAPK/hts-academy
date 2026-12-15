@@ -120,6 +120,21 @@ async function test(role,width){
         const views=check(await admin.from('lesson_views').select('lesson_id').eq('user_id',user.id).eq('lesson_id',1001))
         assert.equal(views.length,1)
         row.checks.push('oneTrackingRow')
+        if(process.argv.includes('--progress')){
+          await measure('completeToNextBody',async()=>{
+            await page.getByTestId('lesson-complete-toggle').click()
+            await page.waitForURL('**/lessons/1002-*')
+            await page.locator('article').filter({hasText:'watch it go green'}).first().waitFor()
+          })
+          const count=async()=>check(await admin.from('lesson_completions').select('lesson_id').eq('user_id',user.id).eq('lesson_id',1001)).length
+          assert.equal(await count(),1)
+          await page.reload({waitUntil:'commit'})
+          await page.locator('article').filter({hasText:'watch it go green'}).first().waitFor()
+          assert.equal(await count(),1)
+          const current=await ctx.request.get(origin+'/api/hts/student-summary')
+          assert.equal((await current.json()).courses.find(c=>c.slug.startsWith('1001-')).progress,50)
+          row.checks.push('halfProgressAfterRSCAndReload')
+        }
       }
       await measure('return',async()=>{await goto(dashboard);await ready()})
     }else{
@@ -161,6 +176,8 @@ try{
   }
   assert(!report.trials.some(r=>r.errors.length))
   assert.deepEqual(pilot.errors,[])
+  report.complete=true
 }finally{
   record();await browser.close();await pilot.close()
+  report.closed=true;record()
 }

@@ -90,7 +90,19 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
  }
  function close(){search(false);show(false);document.getElementById('hts-search')?.focus()}
  function clear(){apply(empty);show(false)}
- function move(page:number){apply({page});document.getElementById('resultados')?.scrollIntoView()}
+ function pageButton(target:number,label:string){
+   // A tap on the painted server document can precede hydration. The browser
+   // can navigate with the same query even before React attaches listeners.
+   const params=new URLSearchParams(catalogQuery({...filters,page:target}))
+   return <form action={root} method="get" onSubmit={event=>{
+     event.preventDefault()
+     apply({page:target})
+     document.getElementById('resultados')?.scrollIntoView()
+   }}>
+     {Array.from(params,([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}
+     <button type="submit">{label}</button>
+   </form>
+ }
  return <main className={styles.content} data-testid="hts-commercial-catalog">
   <div className={styles.heading}><h1>Catálogo de equipos</h1>
    <button className={styles.button} aria-controls="filtros" aria-expanded={expanded} onClick={()=>expand(!expanded)}>Filtros{active.length?' ('+active.length+')':''}</button></div>
@@ -136,7 +148,7 @@ export function CatalogResults({locale,index,initial,openSearch=false}:{locale:s
   {!count&&<section className={styles.specDescription}><h2>{index.length?'No encontramos equipos con estos filtros.':'Todavía no hay equipos publicados.'}</h2>
    {index.length>0&&<button className={styles.button} onClick={clear}>Ver todos los equipos</button>} <Link prefetch={false} href={root+'/contacto'}>Consultar a un asesor →</Link></section>}
   {pages>1&&<nav className={styles.pagination} aria-label="Páginas del catálogo">
-   {page>1&&<button onClick={()=>move(page-1)}>← Anterior</button>}<span>Página {page} de {pages}</span>
-   {page<pages&&<button onClick={()=>move(page+1)}>Siguiente →</button>}</nav>}
+   {page>1&&pageButton(page-1,'← Anterior')}<span>Página {page} de {pages}</span>
+   {page<pages&&pageButton(page+1,'Siguiente →')}</nav>}
  </main>
 }

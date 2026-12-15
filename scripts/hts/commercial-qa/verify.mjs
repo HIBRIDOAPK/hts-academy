@@ -33,6 +33,19 @@ for (const [path, file] of files) {
 const report = { scope: 'Chromium local con archivos estáticos de QA. Sin servidor ni integración académica.', links, runs:[] }
 const browser = await chromium.launch()
 try {
+  // Before hydration the GET form must already navigate to a valid URL.
+  const plain = await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}})
+  const early = await plain.newPage()
+  await early.route('**/*', route=>{
+    const u=new URL(route.request().url())
+    return u.origin===origin&&u.pathname==='/es/catalogo'
+      ? route.fulfill({path:files.get(u.pathname),contentType:'text/html; charset=utf-8'}) : route.abort()
+  })
+  await early.goto(base)
+  await early.getByRole('button',{name:'Siguiente →'}).click({timeout:5000})
+  await early.waitForURL(base+'?page=2',{timeout:5000})
+  report.earlyNavigation=true
+  await plain.close()
   for (const width of [1366,390]) {
     const mobile = width < 700
     const ctx = await browser.newContext({ viewport:{width, height:844}, isMobile:mobile, hasTouch:mobile, serviceWorkers:'block' })
@@ -64,12 +77,13 @@ try {
       assert.deepEqual(errors,[])
     }
     try {
-      await page.goto(origin)
+      await page.goto(base)
       await stable()
       assert.equal(await search.count(),0)
       assert.equal(await cards.count(),24)
       assert.match(await status.textContent(),/^327 equipos/)
       await cards.first().locator('img').evaluate(img=>img.decode())
+      if(process.env.HTS_RESULTS)await page.screenshot({path:join(process.env.HTS_RESULTS,'registros','catalogo-'+width+'.png')})
       const ids = new Set()
       do {
         const entries = await cards.evaluateAll(items => items.map(item => ({
@@ -89,6 +103,7 @@ try {
       assert.equal(ids.size,327)
       await btn('← Anterior').click()
       await link('Catálogo').first().click()
+      await page.getByText('Página 1 de 14',{exact:true}).waitFor()
       await btn('Cámaras').click()
       await page.getByLabel('Subcategoría').selectOption({index:1})
       await link('Abrir buscador').click()
