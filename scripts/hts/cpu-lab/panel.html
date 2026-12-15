@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>HTS Academy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f7f9fc;color:#101828}a{color:#072747;text-decoration:none}a:hover{text-decoration:underline}
+header,nav,.row{display:flex;align-items:center;gap:16px}header{height:64px;padding:0 22px;border-bottom:1px solid #dde2ec}header b{flex:1}header button,nav button{border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer}
+nav{position:fixed;inset:64px auto 0 0;flex-direction:column;align-items:stretch;padding:24px 16px;width:224px;background:#fff;border-right:1px solid #dde2ec;z-index:1}
+nav a{padding:10px}nav a:first-of-type{background:#eef3f9;border-radius:9px}
+main{margin-left:224px;max-width:1440px;padding:32px}body.closed nav,[hidden]{display:none!important}body.closed main{margin-left:0}
+h1{font-size:24px;letter-spacing:-.8px;margin:0}h2{font-size:17px;margin:0 0 12px}p{color:#596579;margin:6px 0 14px}
+.primary{background:#072747;color:white;padding:9px 14px;border-radius:8px;display:inline-block;font-size:13px}
+.stats,.grid{display:grid;gap:18px;margin:22px 0}.stats{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:3fr 2fr}
+article,section{border-radius:15px;background:white;padding:22px;border:1px solid #edf0f5}article b{display:block;font-size:26px;margin:6px 0}small{color:#586577;font-size:11px;letter-spacing:.4px}article small{text-transform:uppercase}
+.row{justify-content:space-between;flex-wrap:wrap}.entry{border-top:1px solid #e5e9ef;padding:14px 0;overflow-wrap:anywhere}.entry a{margin-right:15px}#activity div{line-height:1.6}
+@media(max-width:850px){main{margin-left:0;padding:24px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}nav{box-shadow:12px 8px 24px #07274716}}
+@media(max-width:530px){.stats{grid-template-columns:1fr}h1{font-size:21px}header{padding:0 14px;gap:10px}}
+@media(prefers-color-scheme:dark){body{background:#111928;color:#f6f7fa}article,section,nav,nav a:first-of-type{background:#17283c;border-color:#37465a}p,small,a{color:#cad8e9}}
+</style></head>
+<body class="closed">
+<header><button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menú">☰</button><b>HTS Academy</b><a id="locale"></a><span id="role"></span></header>
+<nav id="links"></nav>
+<main><p id="status" role="status" aria-live="polite">HTS Academy…</p>
+<div id="panel" hidden>
+<div class="row"><div><h1 id="title"></h1><p id="intro"></p></div><a id="create" class="primary"></a></div>
+<div class="stats"></div>
+<section hidden id="checklist"></section>
+<div class="grid"><section id="courses"></section><section id="activity"></section></div>
+</div></main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const en=location.pathname.startsWith('/en/')
+document.documentElement.lang=en?'en':'es'
+const t=(es,english)=>en?english:es
+const base=t('/es','/en'),home=base+'/dashboard/teacher',courses=home+'/courses'
+const add=(parent,tag,label,href)=>{
+ const item=document.createElement(tag)
+ item.textContent=label
+ if(href)item.href=href
+ parent.append(item)
+ return item
+}
+function menu(open){
+ document.body.classList.toggle('closed',!open)
+ el('menu').setAttribute('aria-expanded',String(open))
+}
+const wide=matchMedia('(min-width:851px)')
+menu(wide.matches)
+wide.onchange=()=>menu(wide.matches)
+el('menu').onclick=()=>menu(document.body.classList.contains('closed'))
+el('menu').ariaLabel=t('Menú','Menu')
+el('locale').textContent=t('EN','ES')
+el('locale').href=t('/en','/es')+'/cpu-teacher'
+function clear(){
+ el('panel').hidden=true
+ for(const id of ['title','intro','role','links','courses','activity','checklist'])el(id).replaceChildren()
+ document.querySelector('.stats').replaceChildren()
+ delete document.body.dataset.ready
+}
+function render(data){
+ if(data.role!=='teacher'||!Array.isArray(data.courses)||!Array.isArray(data.activity))throw Error()
+ clear()
+ const list=data.courses
+ el('role').textContent=t('DOCENTE','TEACHER')
+ add(el('links'),'strong','HTS Academy')
+ add(el('links'),'a',t('Panel docente','Dashboard'),home)
+ add(el('links'),'a',t('Mis cursos','My courses'),courses)
+ add(el('links'),'a',t('Crear nuevo curso','Create course'),courses+'/new')
+ add(el('links'),'a',t('Panel completo y cuenta','Full dashboard and account'),home)
+ el('title').textContent=t('¡Bienvenido de nuevo, ','Welcome back, ')+(data.name.split(' ')[0]||t('docente','teacher'))+'!'
+ el('intro').textContent=t('Esto es lo que está pasando con tus cursos y estudiantes hoy.','Here is what is happening with your courses and students today.')
+ el('create').href=courses+'/new';el('create').textContent=t('+ Crear Nuevo Curso','+ Create course')
+ const total=key=>list.reduce((s,c)=>s+c[key],0)
+ for(const [k,v,label] of [
+ [t('Total de cursos','Total courses'),list.length,total('lessons')+t(' lecciones en total',' lessons')],
+ [t('Estudiantes activos','Active students'),total('enrolled'),t('En todos los cursos publicados','Across published courses')],
+ [t('Entregas','Submissions'),data.submissions,t('Total de exámenes entregados','Total exams submitted')],
+ [t('Acciones rápidas','Quick actions'),null,t('Actividad de la plataforma','Platform activity')]]){
+ const a=add(document.querySelector('.stats'),'article','')
+ add(a,'small',k)
+ if(v!==null)add(a,'b',v)
+ add(a,'p',label)
+ }
+ const checklist=el('checklist')
+ checklist.hidden=!data.checklist
+ if(data.checklist){
+ const first=courses+'/'+(list[0]?.id||'new')
+ add(checklist,'h2',t('Primeros pasos','Getting started'))
+ for(const [done,title,link] of [[list.length,t('Crear curso','Create course'),courses+'/new'],[total('lessons'),t('Añadir lección','Add lesson'),first],[list.some(c=>c.status==='published'),t('Publicar curso','Publish course'),list.length?first+'/settings':first]]){
+ add(checklist,'a',(done?'✓ ':'○ ')+title,link);checklist.append(' · ')
+ }
+ }
+ if(data.tour)add(el('links'),'a',t('Recorrido guiado','Guided tour'),home)
+ add(el('courses'),'h2',t('Mis cursos','My courses'))
+ add(el('courses'),'a',t('Ver todos','View all'),courses)
+ for(const c of list){
+ if(!Number.isSafeInteger(c.id))throw Error()
+ const card=add(el('courses'),'div','');card.className='entry'
+ const link=courses+'/'+c.id
+ add(card,'strong',c.title)
+ const state=en?c.status:({published:'Publicado',draft:'Borrador',archived:'Archivado'})[c.status]||c.status
+ add(card,'p',state+' · '+c.lessons+t(' lecciones',' lessons')+' · '+c.enrolled+t(' matrículas',' enrollments'))
+ add(card,'a',t('Editar','Edit'),link);add(card,'a',t('Vista previa','Preview'),link+'/preview')
+ add(card,'a',t('Evaluaciones','Exams'),link+'?tab=exams')
+ }
+ if(!list.length)add(el('courses'),'p',t('Todavía no hay cursos','No courses yet'))
+ add(el('activity'),'h2',t('Actividad reciente','Recent activity'))
+ for(const row of data.activity){
+ const date=new Date(row.at).toLocaleString(t('es-PE','en-US'),{timeZone:'America/Lima'})
+ add(el('activity'),'div',(row.student||t('Estudiante','Student'))+t(' se matriculó en ',' enrolled in ')+(list.find(c=>c.id===row.course)?.title||'')+' · '+date).className='entry'
+ }
+ if(!data.activity.length)add(el('activity'),'p',t('Sin actividad reciente','No recent activity'))
+ el('status').textContent=''
+ el('panel').hidden=false
+ document.body.dataset.ready='true'
+}
+let pending
+async function load(){
+ pending?.abort()
+ const controller=new AbortController();pending=controller
+ clear()
+ try{
+ const r=await fetch('/api/hts/teacher-summary',{cache:'no-store',redirect:'error',signal:controller.signal})
+ if(!r.ok)throw Error()
+ const data=await r.json()
+ if(!controller.signal.aborted)render(data)
+ }catch{
+ if(controller.signal.aborted)return
+ clear()
+ el('status').textContent=t('No se pudo verificar el acceso. ','Could not verify access. ')
+ add(el('status'),'a',t('Abrir el aula','Open classroom'),home)
+ }
+}
+window.addEventListener('pagehide',()=>{pending?.abort();clear()})
+window.addEventListener('pageshow',e=>{if(e.persisted)load()})
+load()
+</script>
+</body></html>
